@@ -147,6 +147,14 @@ class MediaLibraryTest extends TestCase
      * The same small image is perfectly fine as a logo or a favicon -- the
      * minimum-resolution rule only makes sense for product photography.
      */
+    public function test_a_supplier_import_may_store_a_small_product_image(): void
+    {
+        $media = app(MediaService::class)->upload($this->image('supplier.jpg', 400, 400), 'products', 'Supplier photo', enforceMinimum: false);
+
+        $this->assertSame('products', $media->folder);
+        $this->assertSame(400, $media->width);
+    }
+
     public function test_a_low_resolution_image_is_accepted_outside_the_products_folder(): void
     {
         $this->actingAsRole('owner');

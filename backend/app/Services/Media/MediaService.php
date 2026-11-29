@@ -40,7 +40,7 @@ class MediaService
      * Store an upload, or return the existing row if this exact file is
      * already in the library.
      */
-    public function upload(UploadedFile $file, string $folder = 'general', ?string $alt = null): Media
+    public function upload(UploadedFile $file, string $folder = 'general', ?string $alt = null, bool $enforceMinimum = true): Media
     {
         $this->assertIsReallyAnImage($file);
 
@@ -60,7 +60,7 @@ class MediaService
         // or favicon is legitimately small, and rejecting those would just
         // be wrong. Product images always run through here with folder
         // 'products' (see ProductImages.jsx's "Upload new").
-        if ($folder === 'products') {
+        if ($folder === 'products' && $enforceMinimum) {
             $this->processor->assertLargeEnough($originalWidth, $originalHeight, $file->getMimeType());
         }
 

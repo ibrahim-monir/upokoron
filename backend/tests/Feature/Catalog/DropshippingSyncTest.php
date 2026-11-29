@@ -155,7 +155,7 @@ class DropshippingSyncTest extends TestCase
         $this->assertMatchesRegularExpression('/^01-\d{2,}-13292-(WHITE|BLUE)$/', $variations[0]->sku);
         $this->assertSame('Speaker', $speaker->category->name);
 
-        Queue::assertPushed(ImportProductImage::class, fn ($job) => $job->url === 'https://mohasagor.com/public/storage/images/products/a.jpg');
+        Queue::assertPushed(ImportProductImage::class, fn ($job) => $job->url === 'https://mohasagor.com/public/storage/images/products/a.jpg' && $job->allowSmall);
         Queue::assertPushed(ImportProductImage::class, 3); // 2 gallery + 1 thumbnail fallback
 
         $fan = DropShippingCatalogItem::where('product_code', '13293')->first();

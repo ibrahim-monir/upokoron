@@ -32,7 +32,7 @@ class ProductImageImporter
         private readonly ProductImageService $images,
     ) {}
 
-    public function import(Product $product, string $url, ?string $alt = null): ProductImage
+    public function import(Product $product, string $url, ?string $alt = null, bool $allowSmall = false): ProductImage
     {
         ['body' => $bytes, 'mime' => $mime] = $this->fetcher->get($url, 'image/*');
 
@@ -59,7 +59,7 @@ class ProductImageImporter
             // the PHP upload directory, which it obviously is not.
             $file = new UploadedFile($path, $this->filenameFor($url), $mime, null, true);
 
-            $media = $this->media->upload($file, 'products', $alt ?? $product->name);
+            $media = $this->media->upload($file, 'products', $alt ?? $product->name, enforceMinimum: ! $allowSmall);
         } finally {
             @unlink($path);
         }

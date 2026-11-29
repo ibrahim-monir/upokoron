@@ -35,6 +35,10 @@ class ImportProductImage implements ShouldQueue
         public readonly int $productId,
         public readonly string $url,
         public readonly ?string $alt = null,
+        // Supplier catalogues ship small pictures (DropShipping.com.bd's are
+        // 400px). A small photo beats no photo for an imported product, so
+        // those imports skip the 600px gate that admin uploads keep.
+        public readonly bool $allowSmall = false,
     ) {}
 
     public function handle(ProductImageImporter $importer): void
@@ -45,7 +49,7 @@ class ImportProductImage implements ShouldQueue
             return; // Deleted between the import and the worker picking this up.
         }
 
-        $importer->import($product, $this->url, $this->alt);
+        $importer->import($product, $this->url, $this->alt, $this->allowSmall);
     }
 
     /**

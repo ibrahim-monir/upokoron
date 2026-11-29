@@ -239,7 +239,7 @@ class DropshippingSync
         $full += $raw;
 
         foreach ($this->imageUrls($full) as $url) {
-            ImportProductImage::dispatch($product->id, $url, $product->name);
+            ImportProductImage::dispatch($product->id, $url, $product->name, allowSmall: true);
         }
     }
 
@@ -326,7 +326,7 @@ class DropshippingSync
         });
 
         foreach ($this->imageUrls($full) as $url) {
-            ImportProductImage::dispatch($product->id, $url, $product->name);
+            ImportProductImage::dispatch($product->id, $url, $product->name, allowSmall: true);
         }
 
         return 'created';
