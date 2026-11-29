@@ -65,7 +65,7 @@ class DropshippingSyncTest extends TestCase
             'category_id' => 15, 'sub_category_id' => 65, 'sub_sub_category_id' => null,
             'price' => $resell + 400, 'sale_price' => $cost, 'reselling_price' => $resell,
             'stock' => $stock, 'status' => $status, 'details' => '<p>Nice <script>x()</script>thing</p>',
-            'thumbnail_img' => 'images/product_thumbnail_img/thumb_'.$code.'.jpg',
+            'thumbnail_img' => 'Thumb '.$code.', 1.jpg',
         ];
     }
 
@@ -114,7 +114,7 @@ class DropshippingSyncTest extends TestCase
                         ['attribute_id' => 2, 'variant' => ['name' => 'White']],
                         ['attribute_id' => 2, 'variant' => ['name' => 'Blue']],
                     ];
-                    $row['product_image'] = [['image' => 'images/products/a.jpg'], ['image' => 'images/products/b.jpg']];
+                    $row['product_image'] = [['product_image' => 'images/products/a.jpg'], ['product_image' => 'images/products/b.jpg']];
                 }
 
                 return Http::response(['status' => 'OK', 'products' => ['data' => $row ? [$row] : []]]);
@@ -157,6 +157,7 @@ class DropshippingSyncTest extends TestCase
 
         Queue::assertPushed(ImportProductImage::class, fn ($job) => $job->url === 'https://mohasagor.com/public/storage/images/products/a.jpg' && $job->allowSmall);
         Queue::assertPushed(ImportProductImage::class, 3); // 2 gallery + 1 thumbnail fallback
+        Queue::assertPushed(ImportProductImage::class, fn ($job) => $job->url === 'https://mohasagor.com/public/storage/images/product_thumbnail_img/Thumb%2013293%2C%201.jpg');
 
         $fan = DropShippingCatalogItem::where('product_code', '13293')->first();
         $this->assertSame('300.00', (string) $fan->cost_price);

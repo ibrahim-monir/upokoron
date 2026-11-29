@@ -120,7 +120,11 @@ class DropshippingClient
 
         $imageBase = rtrim((string) ($this->settings->get('image_base_url') ?: 'https://mohasagor.com'), '/');
 
-        return $imageBase.'/public/storage/'.ltrim($path, '/');
+        // Panel file names contain spaces and commas ("ChatGPT Image Sep 2,
+        // 2026, 06_40_02 PM.png"); encode each segment, not the slashes.
+        $encoded = implode('/', array_map('rawurlencode', explode('/', ltrim($path, '/'))));
+
+        return $imageBase.'/public/storage/'.$encoded;
     }
 
     /** Throws with a readable reason when the login does not work. */

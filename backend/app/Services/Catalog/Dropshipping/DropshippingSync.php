@@ -529,14 +529,23 @@ class DropshippingSync
         $max = max(1, (int) $this->settings->get('max_images'));
         $urls = [];
 
+        // Gallery rows are {product_image: "images/products/x.png", ...};
+        // older payloads used `image`.
         foreach ((array) ($raw['product_image'] ?? []) as $image) {
-            $url = $this->client->imageUrl(is_array($image) ? ($image['image'] ?? null) : (string) $image);
+            $path = is_array($image) ? ($image['product_image'] ?? $image['image'] ?? null) : (string) $image;
+            $url = $this->client->imageUrl($path);
             if ($url !== null) {
                 $urls[] = $url;
             }
         }
         if ($urls === []) {
-            $thumb = $this->client->imageUrl($raw['thumbnail_img'] ?? null);
+            // The thumbnail is usually a bare file name inside
+            // images/product_thumbnail_img/ (400px), so it is only the fallback.
+            $thumb = trim((string) ($raw['thumbnail_img'] ?? ''));
+            if ($thumb !== '' && ! str_contains($thumb, '/')) {
+                $thumb = 'images/product_thumbnail_img/'.$thumb;
+            }
+            $thumb = $this->client->imageUrl($thumb);
             if ($thumb !== null) {
                 $urls[] = $thumb;
             }
