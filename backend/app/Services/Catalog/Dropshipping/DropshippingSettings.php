@@ -41,6 +41,8 @@ class DropshippingSettings
             'compare_at_from_regular' => true,
             'hide_out_of_stock' => true,
             'max_images' => 5,
+            // Stock given to a product when the panel row has no number.
+            'default_stock' => 50,
             'request_delay_ms' => 250,
             'site_code' => '01',
         ];

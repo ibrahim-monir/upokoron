@@ -7,6 +7,10 @@ namespace App\Services\Catalog\Dropshipping;
 use App\Enums\AttributeType;
 use App\Enums\ProductStatus;
 use App\Jobs\ImportProductImage;
+use App\Support\Quantity;
+use App\Support\Money;
+use App\Enums\InventoryDirection;
+use App\Services\Inventory\InventoryService;
 use App\Models\Attribute;
 use App\Models\AttributeValue;
 use App\Models\Category;
@@ -50,6 +54,7 @@ class DropshippingSync
         private readonly ProductService $products,
         private readonly CategoryService $categories,
         private readonly VariationGenerator $generator,
+        private readonly InventoryService $inventory,
     ) {}
 
     /** Whether the panel considers this row orderable. */
@@ -175,11 +180,83 @@ class DropshippingSync
 
         $this->backfillImages($item, $raw);
 
+        if ($item->product_id && ($product = Product::find($item->product_id)) !== null) {
+            $changed = $this->syncInventory($product, $raw + (array) $item->source_payload) || $changed;
+        }
+
         if ($source !== null && $this->moveIntoTarget($item, $source)) {
             $changed = true;
         }
 
         return $changed ? 'updated' : 'unchanged';
+    }
+
+    /**
+     * Mirror the panel's stock into this shop's inventory, so the storefront,
+     * cart holds and checkout treat supplier products like any other.
+     *
+     * Every variation gets the panel figure (the panel keeps one number per
+     * product). A panel row without a number counts as `default_stock`.
+     * Never drops below what shoppers already hold in their carts.
+     * Costed at the panel's cost price, so orders post a real COGS.
+     *
+     * @param  array<string, mixed>  $raw
+     */
+    public function syncInventory(Product $product, array $raw): bool
+    {
+        $changed = false;
+
+        if (! $product->is_stock_tracked) {
+            $product->forceFill(['is_stock_tracked' => true])->save();
+            $changed = true;
+        }
+
+        $target = isset($raw['stock']) && is_numeric($raw['stock'])
+            ? max(0, (int) $raw['stock'])
+            : max(0, (int) ($this->settings->get('default_stock') ?? 50));
+        if (! $this->inStock($raw)) {
+            $target = 0;
+        }
+
+        $unitCost = Money::of($this->costPrice($raw) ?? $this->retailPrice($raw) ?? '0');
+
+        foreach ($product->variations()->get() as $variation) {
+            $inventory = $this->inventory->inventoryFor($variation);
+            $onHand = Quantity::of($inventory->quantity ?? '0');
+            $reserved = Quantity::of($inventory->reserved_quantity ?? '0');
+
+            $want = Quantity::of((string) $target);
+            if ($want->lessThan($reserved)) {
+                $want = $reserved;
+            }
+
+            $diff = $want->minus($onHand);
+            if ($diff->isZero()) {
+                continue;
+            }
+
+            if ($diff->isPositive()) {
+                if ($inventory->last_movement_at === null) {
+                    $this->inventory->openingStock(
+                        $variation, $diff, $unitCost->times($diff->value()),
+                        note: 'DropShipping.com.bd panel stock',
+                    );
+                } else {
+                    $this->inventory->adjust(
+                        $variation, $diff, InventoryDirection::In,
+                        unitCost: $unitCost, note: 'DropShipping.com.bd panel stock',
+                    );
+                }
+            } else {
+                $this->inventory->adjust(
+                    $variation, Quantity::zero()->minus($diff), InventoryDirection::Out,
+                    note: 'DropShipping.com.bd panel stock',
+                );
+            }
+            $changed = true;
+        }
+
+        return $changed;
     }
 
     /**
@@ -288,7 +365,9 @@ class DropshippingSync
             $data = [
                 'name' => Str::limit($name, 200, ''),
                 'category_id' => $category->id,
-                'is_stock_tracked' => false,
+                // Tracked, so the cart can hold it and orders cost it; the
+                // quantity mirrors the panel's stock on every run.
+                'is_stock_tracked' => true,
                 'status' => $this->settings->get('new_status') === 'active' ? 'active' : 'draft',
                 'description' => $this->cleanDescription((string) ($full['details'] ?? '')),
                 'selling_price' => $price,
@@ -324,6 +403,8 @@ class DropshippingSync
 
             return $product;
         });
+
+        $this->syncInventory($product, $full);
 
         foreach ($this->imageUrls($full) as $url) {
             ImportProductImage::dispatch($product->id, $url, $product->name, allowSmall: true);

@@ -42,6 +42,8 @@ class DropshippingSyncTest extends TestCase
         parent::setUp();
 
         $this->seed(UnitSeeder::class);
+        $this->seed(\Database\Seeders\ChartOfAccountsSeeder::class);
+        $this->seed(\Database\Seeders\FiscalYearSeeder::class);
 
         app(DropshippingSettings::class)->save([
             'phone' => '01700000000',
@@ -139,13 +141,17 @@ class DropshippingSyncTest extends TestCase
 
         $run = $this->runSync();
 
-        $this->assertSame('completed', $run->status);
+        $this->assertSame('completed', $run->status, (string) $run->error);
         $this->assertSame(2, $run->created_count);
 
         $speaker = DropShippingCatalogItem::where('product_code', '13292')->first()->product;
         $this->assertSame('draft', $speaker->status->value);
         $this->assertSame('variable', $speaker->type->value);
-        $this->assertFalse($speaker->is_stock_tracked);
+        $this->assertTrue($speaker->is_stock_tracked);
+        // Every variation carries the panel's stock (2) so the cart can hold it.
+        foreach ($speaker->variations as $variation) {
+            $this->assertSame(2.0, (float) app(\App\Services\Inventory\InventoryService::class)->inventoryFor($variation)->quantity);
+        }
         $this->assertStringNotContainsString('script', (string) $speaker->description);
 
         $variations = ProductVariation::where('product_id', $speaker->id)->orderBy('position')->get();
@@ -225,9 +231,13 @@ class DropshippingSyncTest extends TestCase
         $this->assertSame('archived', Product::find($item->product_id)->status->value);
         $this->assertTrue($item->refresh()->hidden_by_sync);
 
+        $fanVariation = Product::find($item->product_id)->variations()->first();
+        $this->assertSame(0.0, (float) $fanVariation->inventory()->first()->quantity);
+
         $this->panel[1]['stock'] = 3;
         $this->runSync();
         $this->assertSame('active', Product::find($item->product_id)->status->value);
+        $this->assertSame(3.0, (float) $fanVariation->inventory()->first()->quantity);
 
         // Gone from the panel altogether.
         array_pop($this->panel);
