@@ -121,7 +121,7 @@ class DropshippingSync
             ->first();
 
         if ($item !== null) {
-            return $this->update($item, $raw, $runId);
+            return $this->update($item, $raw, $runId, $source);
         }
 
         if (! $this->settings->get('import_new') || ! $this->inStock($raw) || $this->retailPrice($raw) === null) {
@@ -131,8 +131,11 @@ class DropshippingSync
         return $this->create($code, $raw, $source, $names, $runId);
     }
 
-    /** @param array<string, mixed> $raw */
-    private function update(DropShippingCatalogItem $item, array $raw, int $runId): string
+    /**
+     * @param  array<string, mixed>  $raw
+     * @param  array{params: array<string, string>, target: string, label: string}|null  $source
+     */
+    private function update(DropShippingCatalogItem $item, array $raw, int $runId, ?array $source = null): string
     {
         $inStock = $this->inStock($raw);
         $price = $this->retailPrice($raw);
@@ -172,7 +175,49 @@ class DropshippingSync
 
         $this->backfillImages($item, $raw);
 
+        if ($source !== null && $this->moveIntoTarget($item, $source)) {
+            $changed = true;
+        }
+
         return $changed ? 'updated' : 'unchanged';
+    }
+
+    /**
+     * A Sources line with "=> category" also applies to products imported
+     * before that line had a target: a product still sitting in one of the
+     * hidden supplier categories is moved into the shop category. A product
+     * someone has already moved by hand is left where they put it.
+     *
+     * @param  array{params: array<string, string>, target: string, label: string}  $source
+     */
+    private function moveIntoTarget(DropShippingCatalogItem $item, array $source): bool
+    {
+        if (trim($source['target']) === '' || ! $item->product_id) {
+            return false;
+        }
+
+        $product = Product::find($item->product_id);
+        if ($product === null) {
+            return false;
+        }
+
+        $root = $this->supplierRoot();
+        $current = $product->category_id ? Category::withTrashed()->find($product->category_id) : null;
+        $inSupplierTree = $current === null
+            || $current->id === $root->id
+            || $current->parent_id === $root->id;
+        if (! $inSupplierTree) {
+            return false;
+        }
+
+        $target = $this->targetCategory([], $source, []);
+        if ($target->id === $product->category_id) {
+            return false;
+        }
+
+        $product->update(['category_id' => $target->id]);
+
+        return true;
     }
 
     /**

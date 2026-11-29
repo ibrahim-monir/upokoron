@@ -6,6 +6,7 @@ namespace Tests\Feature\Catalog;
 
 use App\Jobs\ImportProductImage;
 use App\Jobs\SyncDropshippingPage;
+use App\Models\Category;
 use App\Models\DropShippingCatalogItem;
 use App\Models\DropShippingImportRun;
 use App\Models\Product;
@@ -160,6 +161,27 @@ class DropshippingSyncTest extends TestCase
         $fan = DropShippingCatalogItem::where('product_code', '13293')->first();
         $this->assertSame('300.00', (string) $fan->cost_price);
         $this->assertMatchesRegularExpression('/^01-\d{2,}-13293$/', ProductVariation::where('product_id', $fan->product_id)->value('sku'));
+    }
+
+    public function test_a_target_added_later_moves_products_out_of_supplier_categories_only(): void
+    {
+        Queue::fake([ImportProductImage::class, SyncDropshippingPage::class]);
+        $this->runSync();
+
+        $speaker = DropShippingCatalogItem::where('product_code', '13292')->first()->product;
+        $fan = DropShippingCatalogItem::where('product_code', '13293')->first()->product;
+        $this->assertSame('Speaker', $speaker->category->name);
+
+        // Someone files the fan by hand; the sync must leave that alone.
+        $handPicked = Category::create(['name' => 'Cooling', 'slug' => 'cooling', 'is_active' => true]);
+        $fan->update(['category_id' => $handPicked->id]);
+
+        $audio = Category::create(['name' => 'Audio', 'slug' => 'audio', 'is_active' => true]);
+        app(DropshippingSettings::class)->save(['sources' => 'category_id=4 => audio']);
+        $this->runSync();
+
+        $this->assertSame($audio->id, $speaker->refresh()->category_id);
+        $this->assertSame($handPicked->id, $fan->refresh()->category_id);
     }
 
     public function test_a_later_run_requeues_pictures_for_a_product_that_has_none(): void

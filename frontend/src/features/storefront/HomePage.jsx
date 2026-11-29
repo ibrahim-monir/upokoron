@@ -425,7 +425,7 @@ export function HomePage() {
   const { t } = useTranslation()
   const sections = useQuery({
     queryKey: ['shop', 'home-sections'],
-    queryFn: () => get('/shop/categories/featured', { params: { per_category: 5, limit: 4 } }),
+    queryFn: () => get('/shop/categories/featured', { params: { per_category: 10, limit: 8 } }),
     select: (response) => response.data,
   })
 
