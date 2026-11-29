@@ -154,12 +154,24 @@ class DropshippingSyncTest extends TestCase
         $this->assertMatchesRegularExpression('/^01-\d{2,}-13292-(WHITE|BLUE)$/', $variations[0]->sku);
         $this->assertSame('Speaker', $speaker->category->name);
 
-        Queue::assertPushed(ImportProductImage::class, fn ($job) => $job->url === self::BASE.'/public/storage/images/products/a.jpg');
+        Queue::assertPushed(ImportProductImage::class, fn ($job) => $job->url === 'https://mohasagor.com/public/storage/images/products/a.jpg');
         Queue::assertPushed(ImportProductImage::class, 3); // 2 gallery + 1 thumbnail fallback
 
         $fan = DropShippingCatalogItem::where('product_code', '13293')->first();
         $this->assertSame('300.00', (string) $fan->cost_price);
         $this->assertMatchesRegularExpression('/^01-\d{2,}-13293$/', ProductVariation::where('product_id', $fan->product_id)->value('sku'));
+    }
+
+    public function test_a_later_run_requeues_pictures_for_a_product_that_has_none(): void
+    {
+        Queue::fake([ImportProductImage::class, SyncDropshippingPage::class]);
+        $this->runSync();
+        Queue::assertPushed(ImportProductImage::class, 3);
+
+        // Nothing downloaded (the fake never ran the jobs), so a second run
+        // queues the same pictures again rather than leaving them missing.
+        $this->runSync();
+        Queue::assertPushed(ImportProductImage::class, 6);
     }
 
     public function test_a_second_run_updates_price_and_never_duplicates(): void

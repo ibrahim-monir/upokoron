@@ -118,7 +118,9 @@ class DropshippingClient
             return $path;
         }
 
-        return $this->base().'/public/storage/'.ltrim($path, '/');
+        $imageBase = rtrim((string) ($this->settings->get('image_base_url') ?: 'https://mohasagor.com'), '/');
+
+        return $imageBase.'/public/storage/'.ltrim($path, '/');
     }
 
     /** Throws with a readable reason when the login does not work. */

@@ -170,7 +170,32 @@ class DropshippingSync
             $item->save();
         });
 
+        $this->backfillImages($item, $raw);
+
         return $changed ? 'updated' : 'unchanged';
+    }
+
+    /**
+     * A product that was imported without pictures (a download failed, or an
+     * earlier version used the wrong image host) gets them queued again.
+     * Costs one panel lookup per picture-less product, and only until it has
+     * at least one picture.
+     *
+     * @param  array<string, mixed>  $raw
+     */
+    private function backfillImages(DropShippingCatalogItem $item, array $raw): void
+    {
+        $product = $item->product_id ? Product::find($item->product_id) : null;
+        if ($product === null || $product->images()->exists()) {
+            return;
+        }
+
+        $full = $this->client->product((string) $item->product_code) ?? $raw;
+        $full += $raw;
+
+        foreach ($this->imageUrls($full) as $url) {
+            ImportProductImage::dispatch($product->id, $url, $product->name);
+        }
     }
 
     /** Archive on sell-out, restore on restock. Returns whether the product changed. */

@@ -28,6 +28,8 @@ class DropshippingSettings
     {
         return [
             'base_url' => 'https://www.dropshipping.com.bd',
+            // The panel's pictures are served by the parent site, not the panel.
+            'image_base_url' => 'https://mohasagor.com',
             'phone' => '',
             'password' => '', // Encrypted.
             'sources' => self::DEFAULT_SOURCES,
