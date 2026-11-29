@@ -19,7 +19,7 @@ class DropshippingSettings
     public const KEY = 'dropshipping_bd';
 
     /** Gadgets & Electronics on the panel. */
-    public const DEFAULT_SOURCES = 'category_id=15';
+    public const DEFAULT_SOURCES = 'category_id=4';
 
     public function __construct(private readonly SettingsService $settings) {}
 
@@ -107,8 +107,8 @@ class DropshippingSettings
     /**
      * Each non-empty line of the Sources box is one panel listing:
      *
-     *   category_id=15
-     *   category_id=15&sub_category_id=65 => speakers
+     *   category_id=4
+     *   category_id=4&sub_category_id=65 => speakers
      *
      * The optional part after "=>" is an Upokoron category slug (or ID) to
      * put that listing's products in. Without it, products go into hidden

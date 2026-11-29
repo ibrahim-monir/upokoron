@@ -744,7 +744,7 @@ function ImportFromDropShipping() {
 
           <Field
             label="Sources"
-            hint="One panel listing per line, e.g. category_id=15 (Gadgets & Electronics) or category_id=15&sub_category_id=65. Add => category-slug to put that line's products in one of your categories; otherwise they go into hidden DropShipping.com.bd categories."
+            hint="One panel listing per line, e.g. category_id=4 (Gadgets & Electronics) or category_id=4&sub_category_id=65. Add => category-slug to put that line's products in one of your categories; otherwise they go into hidden DropShipping.com.bd categories."
           >
             {({ id }) => <Textarea id={id} rows={4} value={values.sources ?? ''} onChange={set('sources')} className="font-mono text-sm" />}
           </Field>

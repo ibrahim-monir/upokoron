@@ -375,7 +375,7 @@ encrypted. Nothing goes in `.env`.
 
 1. Deploy, then run `php artisan migrate --force` (the deploy workflow does).
 2. **Admin → Products → Import → DropShipping.com.bd**: enter phone + password,
-   check **Sources** (default `category_id=15`, Gadgets & Electronics), Save.
+   check **Sources** (default `category_id=4`, Gadgets & Electronics), Save.
 3. **Test connection** logs in and shows the first products, with the panel's
    category IDs for the Sources box. Nothing is saved.
 4. **Run sync now**. New products arrive as drafts with colour/size variations

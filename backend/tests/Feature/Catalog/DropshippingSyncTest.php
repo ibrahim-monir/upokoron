@@ -42,7 +42,7 @@ class DropshippingSyncTest extends TestCase
         app(DropshippingSettings::class)->save([
             'phone' => '01700000000',
             'password' => 'secret',
-            'sources' => 'category_id=15',
+            'sources' => 'category_id=4',
             'request_delay_ms' => 0,
         ]);
 
@@ -212,7 +212,7 @@ class DropshippingSyncTest extends TestCase
             ->assertJsonPath('settings.has_password', true)
             ->assertJsonMissingPath('settings.password');
 
-        $this->putJson('/api/v1/admin/products/import/dropshipping/settings', ['sources' => "category_id=15\ncategory_id=9&sub_category_id=38 => smart-watch"])
+        $this->putJson('/api/v1/admin/products/import/dropshipping/settings', ['sources' => "category_id=4\ncategory_id=9&sub_category_id=38 => smart-watch"])
             ->assertOk()
             ->assertJsonPath('sources.1', 'category_id=9&sub_category_id=38 => smart-watch');
 
