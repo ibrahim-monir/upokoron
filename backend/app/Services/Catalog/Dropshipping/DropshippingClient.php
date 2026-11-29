@@ -16,14 +16,14 @@ use Throwable;
 /**
  * HTTP client for the DropShipping.com.bd reseller panel.
  *
- * The panel has no API key. It is a Laravel site with a normal login form
- * (phone + password + CSRF token) and the reseller pages read JSON from
- * session-authenticated endpoints. So this logs in like a browser, keeps the
+ * The panel has no API key. It is a Laravel + Vue site: the login page posts
+ * JSON (phone + password) to /api/reseller/login, and the reseller pages read
+ * JSON from session-authenticated endpoints. So this logs in like a browser, keeps the
  * session cookies (encrypted, in the cache) and logs in again whenever the
  * panel redirects an API call to the login page.
  *
- *   GET  /login                                   form with _token
- *   POST /login                                   phone, password, _token
+ *   GET  /login                                   sets the session + XSRF-TOKEN cookies
+ *   POST /api/reseller/login                      JSON phone, password -> {status: 1, ...}
  *   GET  /api/reseller/show/product/list          page, item, category_id, sub_category_id,
  *                                                 sub_sub_category_id, category_type, type=all
  *   GET  /api/search/product/{code}               full record incl. product_variant, product_image
@@ -135,18 +135,51 @@ class DropshippingClient
             throw new RuntimeException("The panel login page answered HTTP {$form->status()}.");
         }
 
-        if (! preg_match('/name="_token"\s+value="([^"]+)"/', $form->body(), $m)) {
-            throw new RuntimeException('Could not find the login form on the panel. Its page may have changed.');
-        }
+        $phone = trim((string) $this->settings->get('phone'));
+        $password = (string) $this->settings->password();
 
-        $this->http()
-            ->asForm()
-            ->withHeaders(['Referer' => $this->base().'/login'])
-            ->post($this->base().'/login', [
-                '_token' => html_entity_decode($m[1]),
-                'phone' => trim((string) $this->settings->get('phone')),
-                'password' => $this->settings->password(),
-            ]);
+        if (preg_match('/name="_token"\s+value="([^"]+)"/', $form->body(), $m)) {
+            // Older panel: a server-rendered form.
+            $this->http()
+                ->asForm()
+                ->withHeaders(['Referer' => $this->base().'/login'])
+                ->post($this->base().'/login', [
+                    '_token' => html_entity_decode($m[1]),
+                    'phone' => $phone,
+                    'password' => $password,
+                ]);
+        } else {
+            // Current panel: a Vue page that posts JSON to /api/reseller/login
+            // and is answered with {status: 1|"Fail"|"inactive", message}.
+            // The session cookie set by that call is what the reseller API
+            // endpoints authenticate with.
+            $xsrf = $this->jar()->getCookieByName('XSRF-TOKEN')?->getValue();
+
+            $response = $this->http()
+                ->asJson()
+                ->withHeaders(array_filter([
+                    'Accept' => 'application/json',
+                    'X-Requested-With' => 'XMLHttpRequest',
+                    'Referer' => $this->base().'/login',
+                    'Origin' => $this->base(),
+                    'X-XSRF-TOKEN' => $xsrf !== null ? urldecode($xsrf) : null,
+                ]))
+                ->post($this->base().'/api/reseller/login', [
+                    'phone' => $phone,
+                    'password' => $password,
+                ]);
+
+            $status = $response->json('status');
+            if (! $response->successful() || (string) $status !== '1') {
+                $this->forget();
+                $message = trim((string) ($response->json('message') ?? ''));
+                if ($response->status() === 419) {
+                    $message = 'the panel rejected the session token (HTTP 419)';
+                }
+                throw new RuntimeException('The panel did not accept the phone number and password'
+                    .($message !== '' ? ': '.$message : " (HTTP {$response->status()})."));
+            }
+        }
 
         // The form redirects either way, so prove the session works.
         $check = $this->rawGet('/api/reseller/show/product/list', ['page' => 1, 'item' => 1, 'type' => 'all']);

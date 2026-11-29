@@ -33,6 +33,9 @@ class DropshippingSyncTest extends TestCase
 
     private bool $rejectLogin = false;
 
+    /** true: the old server-rendered login form; false: the current Vue + JSON login. */
+    private bool $legacyLogin = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -71,7 +74,23 @@ class DropshippingSyncTest extends TestCase
             $url = $request->url();
 
             if (str_ends_with($url, '/login') && $request->method() === 'GET') {
+                if (! $this->legacyLogin) {
+                    return Http::response('<!DOCTYPE html><div id="app"></div>', 200, [
+                        'Content-Type' => 'text/html',
+                        'Set-Cookie' => 'XSRF-TOKEN=xsrf%3D123; path=/',
+                    ]);
+                }
+
                 return Http::response('<form><input type="hidden" name="_token" value="tok123"></form>', 200, ['Content-Type' => 'text/html']);
+            }
+            if (str_ends_with($url, '/api/reseller/login')) {
+                if ($this->rejectLogin) {
+                    return Http::response(['status' => 'Fail', 'message' => 'Invalid phone or password'], 200);
+                }
+
+                return Http::response(['status' => 1, 'message' => 'Login successful', 'reseller_token' => 'x'], 200, [
+                    'Set-Cookie' => 'panel_session=abc; path=/',
+                ]);
             }
             if (str_ends_with($url, '/login')) {
                 return Http::response('', 302, ['Location' => self::BASE.'/dropshipper/dashboard', 'Set-Cookie' => 'panel_session=abc; path=/']);
@@ -199,7 +218,37 @@ class DropshippingSyncTest extends TestCase
         $this->actingAsRole('manager');
         $this->postJson('/api/v1/admin/products/import/dropshipping/test')
             ->assertStatus(422)
+            ->assertJsonPath('message', 'The panel did not accept the phone number and password: Invalid phone or password');
+    }
+
+    public function test_rejected_login_on_the_legacy_form_is_reported(): void
+    {
+        $this->legacyLogin = true;
+        $this->rejectLogin = true;
+
+        $this->actingAsRole('manager');
+        $this->postJson('/api/v1/admin/products/import/dropshipping/test')
+            ->assertStatus(422)
             ->assertJsonPath('message', 'The panel did not accept the phone number and password.');
+    }
+
+    public function test_the_json_login_sends_the_xsrf_token_and_credentials(): void
+    {
+        $this->actingAsRole('manager');
+        $this->postJson('/api/v1/admin/products/import/dropshipping/test')->assertOk();
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/reseller/login')
+            && $request->method() === 'POST'
+            && $request->hasHeader('X-XSRF-TOKEN', 'xsrf=123')
+            && $request['phone'] !== null && $request['password'] !== null);
+    }
+
+    public function test_the_legacy_form_login_still_works(): void
+    {
+        $this->legacyLogin = true;
+
+        $this->actingAsRole('manager');
+        $this->postJson('/api/v1/admin/products/import/dropshipping/test')->assertOk();
     }
 
     public function test_admin_status_and_settings_never_return_the_password(): void
