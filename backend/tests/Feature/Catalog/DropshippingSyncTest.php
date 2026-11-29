@@ -293,7 +293,8 @@ class DropshippingSyncTest extends TestCase
             ->assertOk()
             ->assertJsonPath('configured', true)
             ->assertJsonPath('settings.has_password', true)
-            ->assertJsonMissingPath('settings.password');
+            ->assertJsonMissingPath('settings.password')
+            ->assertJsonPath('queue.failed_images', 0);
 
         $this->putJson('/api/v1/admin/products/import/dropshipping/settings', ['sources' => "category_id=4\ncategory_id=9&sub_category_id=38 => smart-watch"])
             ->assertOk()

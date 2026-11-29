@@ -13,6 +13,7 @@ use App\Services\Catalog\Dropshipping\DropshippingSync;
 use App\Services\Catalog\Dropshipping\DropshippingSyncRunner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
@@ -49,7 +50,40 @@ class DropshippingController extends Controller
             'run' => $run === null ? null : $this->runData($run),
             'counts' => $this->runner->counts(),
             'next_auto_sync_due' => $this->runner->due(),
+            'queue' => $this->queueHealth(),
         ]);
+    }
+
+    /**
+     * What the background queue is doing: pending jobs per queue, failed
+     * picture downloads, and the most recent failure's first line. Imports
+     * hand pictures to the queue, so without this an admin cannot tell
+     * "still downloading" from "every download is failing".
+     *
+     * @return array<string, mixed>|null
+     */
+    private function queueHealth(): ?array
+    {
+        try {
+            $pending = Schema::hasTable('jobs')
+                ? DB::table('jobs')->selectRaw('queue, count(*) as total')->groupBy('queue')->pluck('total', 'queue')->all()
+                : [];
+
+            $failedImages = 0;
+            $lastError = null;
+            if (Schema::hasTable('failed_jobs')) {
+                $failedImages = DB::table('failed_jobs')->where('payload', 'like', '%ImportProductImage%')->count();
+                $exception = DB::table('failed_jobs')->where('payload', 'like', '%ImportProductImage%')
+                    ->orderByDesc('id')->value('exception');
+                if ($exception !== null) {
+                    $lastError = mb_substr(strtok((string) $exception, "\n"), 0, 300);
+                }
+            }
+
+            return ['pending' => $pending, 'failed_images' => $failedImages, 'last_image_error' => $lastError];
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     public function saveSettings(Request $request): JsonResponse
