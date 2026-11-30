@@ -140,6 +140,29 @@ class InventoryApiTest extends TestCase
             ->assertJsonPath('data.0.stock.is_low', false);
     }
 
+    /** The cost/profit column: stock costing first, the supplier's price for a dropshipped product. */
+    public function test_the_products_list_carries_a_unit_cost(): void
+    {
+        $this->actingAsRole('owner');
+
+        $this->getJson('/api/v1/admin/products')
+            ->assertOk()
+            ->assertJsonPath('data.0.unit_cost', '100.00');
+
+        \App\Models\DropShippingCatalogItem::create([
+            'provider' => 'dropshipping_bd',
+            'provider_product_id' => '9999',
+            'product_code' => '9999',
+            'product_id' => $this->variation->product_id,
+            'cost_price' => '75.50',
+            'source_payload' => [],
+        ]);
+
+        $this->getJson('/api/v1/admin/products')
+            ->assertOk()
+            ->assertJsonPath('data.0.unit_cost', '75.50');
+    }
+
     public function test_a_product_below_its_reorder_level_is_flagged_on_the_products_list(): void
     {
         $this->actingAsRole('owner');

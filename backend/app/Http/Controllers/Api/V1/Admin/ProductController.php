@@ -48,6 +48,23 @@ class ProductController extends Controller
             ->with(['category:id,name,slug', 'categories:id,name,slug', 'brand:id,name,slug', 'primaryImage', 'defaultVariation'])
             ->withCount('variations')
             /*
+             * Unit cost for the cost/profit column. A dropshipped product's
+             * cost is what the supplier panel charges (kept current by the
+             * sync); anything else falls back to the default SKU's weighted
+             * average cost, then its last purchase price.
+             */
+            ->addSelect(['list_unit_cost' => DB::query()
+                ->selectRaw("COALESCE(
+                    (SELECT d.cost_price FROM dropshipping_catalog_items d
+                        WHERE d.product_id = products.id AND d.cost_price IS NOT NULL
+                        ORDER BY d.id DESC LIMIT 1),
+                    (SELECT NULLIF(i.average_cost, 0) FROM product_variations v
+                        JOIN inventories i ON i.product_variation_id = v.id
+                        WHERE v.product_id = products.id AND v.is_default = 1 LIMIT 1),
+                    (SELECT v.last_purchase_price FROM product_variations v
+                        WHERE v.product_id = products.id AND v.is_default = 1 LIMIT 1)
+                )")])
+            /*
              * Stock travels with the catalogue row.
              *
              * Products and stock used to be two screens: you looked up what

@@ -44,6 +44,32 @@ import { Button, EmptyState, ErrorState, Input, Pagination, Select, Spinner, Tab
  * The query key starts with `admin.inventory` so that recording an
  * adjustment, which invalidates that key, refreshes these rows too.
  */
+/**
+ * Unit cost and the profit left at the current selling price. Cost comes from
+ * the supplier panel for dropshipped products, otherwise from stock costing.
+ */
+function CostProfit({ price, cost }) {
+  if (cost === null || cost === undefined || Number(cost) <= 0) {
+    return <span className="text-xs text-slate-400">No cost</span>
+  }
+  const profit = Number(price ?? 0) - Number(cost)
+  const margin = Number(price) > 0 ? Math.round((profit / Number(price)) * 100) : null
+  return (
+    <span className="flex flex-col items-end leading-tight">
+      <span className="tabular text-xs text-slate-500">Cost {money(cost)}</span>
+      <span
+        className={cx(
+          'tabular text-sm font-semibold',
+          profit < 0 ? 'text-danger-700' : 'text-accent-700',
+        )}
+      >
+        {money(profit)}
+        {margin !== null && <span className="ml-1 text-xs font-normal">({margin}%)</span>}
+      </span>
+    </span>
+  )
+}
+
 function VariationStockRows({ product, colSpan, canAdjust, onAdjust, onHistory }) {
   const query = useQuery({
     queryKey: ['admin.inventory', 'by-product', product.id],
@@ -367,7 +393,7 @@ export default function ProductsPage() {
 
   // checkbox + product + category + type + variations + price + status +
   // actions, plus the two stock columns when they are shown.
-  const columnCount = seesStock ? 10 : 9
+  const columnCount = seesStock ? 11 : 10
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5">
@@ -643,12 +669,13 @@ export default function ProductsPage() {
                    browser splits the width evenly and the name -- the one
                    column anybody scans -- comes out as narrow as Brand.
                 */}
-                <Th className="w-[26%]">Name</Th>
-                <Th className="w-[13%]">SKU</Th>
-                {seesStock && <Th className="w-[12%]">Stock</Th>}
-                <Th numeric className="w-[9%]">Price</Th>
-                <Th className="w-[14%]">Categories</Th>
-                <Th className="w-[10%]">Brand</Th>
+                <Th className="w-[23%]">Name</Th>
+                <Th className="w-[12%]">SKU</Th>
+                {seesStock && <Th className="w-[11%]">Stock</Th>}
+                <Th numeric className="w-[8%]">Price</Th>
+                <Th numeric className="w-[10%]">Cost / Profit</Th>
+                <Th className="w-[13%]">Categories</Th>
+                <Th className="w-[8%]">Brand</Th>
                 <Th className="w-10" />
                 <Th className="w-[12%]">Date</Th>
               </tr>
@@ -833,6 +860,13 @@ export default function ProductsPage() {
                         <span className="tabular text-sm font-semibold text-slate-900">
                           {money(product.default_variation?.selling_price ?? 0)}
                         </span>
+                      </Td>
+
+                      <Td numeric>
+                        <CostProfit
+                          price={product.default_variation?.selling_price}
+                          cost={product.unit_cost}
+                        />
                       </Td>
 
                       <Td>

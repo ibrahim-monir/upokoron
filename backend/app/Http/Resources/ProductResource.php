@@ -125,6 +125,13 @@ class ProductResource extends JsonResource
                 ],
             ),
 
+            // List only: unit cost behind the cost/profit column, or null
+            // when the product has no known cost yet.
+            'unit_cost' => $this->when(
+                array_key_exists('list_unit_cost', $this->getAttributes()),
+                fn () => $this->list_unit_cost === null ? null : Money::of((string) $this->list_unit_cost)->value(),
+            ),
+
             'variations_count' => $this->whenCounted('variations'),
             'default_variation' => $this->whenLoaded(
                 'defaultVariation',
