@@ -381,7 +381,7 @@ function SearchBar({ className }) {
           aria-controls={listId}
           aria-autocomplete="list"
           autoComplete="off"
-          className="h-11 w-full rounded-md border-0 bg-white pl-4 pr-14 text-sm text-ink-900 placeholder:text-ink-400"
+          className="h-11 w-full rounded-md border border-ink-300 bg-white pl-4 pr-14 text-sm text-ink-900 transition-colors placeholder:text-ink-400 hover:border-ink-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
         />
 
         <button
