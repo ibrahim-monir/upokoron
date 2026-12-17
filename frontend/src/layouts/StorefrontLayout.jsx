@@ -779,7 +779,7 @@ function CategoryBar() {
                   aria-current={isActive ? 'page' : undefined}
                   className={cx(
                     'relative flex items-center whitespace-nowrap px-3 py-3 text-sm font-semibold uppercase transition-colors duration-150',
-                    isActive ? 'text-brand-800' : 'text-ink-700 hover:text-brand-800',
+                    isActive ? 'text-brand-600' : 'text-ink-700 hover:text-brand-600',
                   )}
                 >
                   {category.name}
@@ -823,8 +823,8 @@ function CategoryBar() {
                       className={cx(
                         'block whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors',
                         isHere
-                          ? 'font-semibold text-brand-800'
-                          : 'text-ink-600 hover:text-brand-800',
+                          ? 'font-semibold text-brand-600'
+                          : 'text-ink-600 hover:text-brand-600',
                       )}
                     >
                       {child.name}
