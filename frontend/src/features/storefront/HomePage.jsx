@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, ChevronRight, Flame, SlidersHorizontal } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, Flame, SlidersHorizontal } from 'lucide-react'
 import { get } from '../../lib/api'
 import { cx } from '../../lib/format'
 import { useTranslation } from '../../lib/i18n'
 import { EmptyState } from '../../components/ui'
 import { PRODUCT_GRID, ProductCard, ProductCardSkeleton } from './ProductCard'
 import { RailArrows, useRail } from './Rail'
+import { BANNERS, HOME_TILES, bannerSize } from '../../lib/banners'
 
 /*
  * Colour themes a banner may be saved with (Admin -> Marketing -> Home page
@@ -31,9 +32,19 @@ function useStoreSettingsForHero() {
   })
 }
 
+// How long each hero slide stays up before the next one, in milliseconds.
+const SLIDE_INTERVAL = 5000
+
+// The hero artwork's shape (1920x822). The box keeps it so a slide is
+// scaled by width rather than cropped through its headline on a phone.
+const HERO_RATIO = '1920 / 822'
+
 function HeroCarousel() {
   const { t } = useTranslation()
   const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const touch = useRef(null)
+  const swiped = useRef(false)
 
   const banners = useQuery({
     queryKey: ['shop', 'banners'],
@@ -42,106 +53,224 @@ function HeroCarousel() {
   })
 
   /*
-   * A slide is a picture and a link, and nothing else. There is no headline
-   * to write in the admin panel any more: the artwork is made somewhere it
-   * can carry its own words, laid out where the picture has room for them,
-   * rather than having a second headline dropped on top of it here.
-   *
-   * Which is also why a banner with no picture is skipped rather than shown
-   * empty -- with the overlay gone there would be nothing on it at all.
+   * A slide is a picture and a link, and nothing else. The artwork carries
+   * its own words, so nothing is drawn on top of it here -- which is also
+   * why a banner with no picture is skipped rather than shown empty.
    */
   const slides = (banners.data ?? []).filter((banner) => Boolean(banner.image))
+  const count = slides.length
+
+  const go = useCallback(
+    (step) => setIndex((current) => (current + step + count) % count),
+    [count],
+  )
 
   useEffect(() => {
-    // Respect a reduced-motion preference: no auto-advance for anyone who
-    // asked the OS to stop things moving on their own.
+    // No auto-advance for anyone who asked the OS to stop things moving on
+    // their own, while the pointer or a finger is on the carousel, or when
+    // there is nothing to advance to.
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-    if (reduced || slides.length <= 1) return
+    if (reduced || paused || count <= 1) return
 
-    const timer = setInterval(() => setIndex((current) => (current + 1) % slides.length), 6000)
+    const timer = setInterval(() => go(1), SLIDE_INTERVAL)
 
     return () => clearInterval(timer)
-  }, [slides.length])
+  }, [count, paused, go, index])
 
   if (banners.isLoading) {
     return (
-      <div className="min-h-64 animate-pulse rounded-lg bg-ink-100 sm:min-h-[25rem] lg:h-[25rem]" />
+      <div
+        className="w-full animate-pulse rounded-lg bg-ink-100"
+        style={{ aspectRatio: HERO_RATIO }}
+      />
     )
   }
 
   // Nothing configured yet. A plain panel holds the row's height so the
   // category list beside it does not jump up the page on a new install.
-  if (slides.length === 0) {
+  if (count === 0) {
     return (
       <div
         aria-hidden="true"
-        className={cx(
-          'min-h-64 rounded-lg bg-gradient-to-br sm:min-h-[25rem] lg:h-[25rem]',
-          THEMES.brand.from,
-          THEMES.brand.to,
-        )}
+        className={cx('w-full rounded-lg bg-gradient-to-br', THEMES.brand.from, THEMES.brand.to)}
+        style={{ aspectRatio: HERO_RATIO }}
       />
     )
   }
 
   // The list can shrink (a banner deleted, or one just expired) while a
   // stale index from a longer list is still selected.
-  const slide = slides[index] ?? slides[0]
-  const theme = THEMES[slide.theme] ?? THEMES.brand
+  const current = index < count ? index : 0
+
+  const onTouchStart = (event) => {
+    touch.current = event.touches[0].clientX
+    swiped.current = false
+    setPaused(true)
+  }
+
+  const onTouchEnd = (event) => {
+    const start = touch.current
+    touch.current = null
+    setPaused(false)
+
+    if (start == null) return
+
+    const dx = event.changedTouches[0].clientX - start
+
+    if (Math.abs(dx) > 40 && count > 1) {
+      swiped.current = true
+      go(dx < 0 ? 1 : -1)
+    }
+  }
 
   return (
     <section
       aria-roledescription="carousel"
       aria-label={t('home.promotions')}
-      className={cx(
-        'relative min-h-64 overflow-hidden rounded-lg bg-gradient-to-br sm:min-h-[25rem] lg:h-[25rem]',
-        theme.from,
-        theme.to,
-      )}
+      className="group relative w-full overflow-hidden rounded-lg bg-navy-900"
+      style={{ aspectRatio: HERO_RATIO }}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={() => {
+        touch.current = null
+        setPaused(false)
+      }}
     >
       {/*
-        The whole slide is the link. With no button left on it, anything
-        smaller would be a picture that looks clickable everywhere and only
-        works in one place.
+        Every slide is in the page, stacked, so changing slide is a fade
+        rather than a fresh download. The whole slide is the link.
       */}
-      <Link
-        to={slide.link ?? '/products'}
-        aria-label={t('home.viewPromotion')}
-        // Absolute, not h-full: the section's height comes from min-h plus a
-        // fixed height at lg, and a percentage height inside a box that is
-        // only min-height on phones resolves to auto -- which is a link the
-        // size of nothing.
-        className="absolute inset-0"
-      >
+      {slides.map((slide, i) => {
+        const size = bannerSize(slide.image)
+        const active = i === current
+
+        return (
+          <Link
+            key={slide.id}
+            to={slide.link ?? '/products'}
+            aria-label={t('home.viewPromotion')}
+            aria-hidden={!active}
+            tabIndex={active ? 0 : -1}
+            onClick={(event) => {
+              // A swipe ends on the link; it should change the slide, not
+              // follow it.
+              if (swiped.current) {
+                event.preventDefault()
+                swiped.current = false
+              }
+            }}
+            className={cx(
+              'absolute inset-0 transition-opacity duration-500',
+              active ? 'z-[1] opacity-100' : 'pointer-events-none opacity-0',
+            )}
+          >
+            <img
+              src={slide.image}
+              alt=""
+              width={size?.width}
+              height={size?.height}
+              draggable="false"
+              className="h-full w-full object-cover"
+              /* The first slide is the page's largest image (LCP), so it
+                 loads straight away; the rest wait their turn. */
+              loading={i === 0 ? 'eager' : 'lazy'}
+              fetchPriority={i === 0 ? 'high' : 'auto'}
+              decoding={i === 0 ? 'sync' : 'async'}
+            />
+          </Link>
+        )
+      })}
+
+      {count > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={() => go(-1)}
+            aria-label={t('home.previousSlide')}
+            className="absolute left-2 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-ink-800 shadow-card transition hover:bg-white sm:grid sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+          >
+            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => go(1)}
+            aria-label={t('home.nextSlide')}
+            className="absolute right-2 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-ink-800 shadow-card transition hover:bg-white sm:grid sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+          >
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          </button>
+
+          <div className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1.5 sm:bottom-4">
+            {slides.map((item, i) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setIndex(i)}
+                aria-label={t('home.showSlide', { n: i + 1 })}
+                aria-current={i === current}
+                className={cx(
+                  'h-1.5 rounded-full shadow-card transition-all',
+                  i === current ? 'w-7 bg-white' : 'w-1.5 bg-white/60 hover:bg-white/85',
+                )}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
+/**
+ * A full-width promo banner between home page sections. Below the fold, so
+ * it loads lazily; width and height reserve its space.
+ */
+function PromoStrip({ banner, to, alt }) {
+  return (
+    <section className="mt-8">
+      <Link to={to} className="block overflow-hidden rounded-lg">
         <img
-          src={slide.image}
-          alt=""
-          className="h-full w-full object-cover"
-          /* The first slide is the page's largest image and sits at the very
-             top, so it is the one measurement that decides how quickly the
-             home page looks loaded. */
-          loading={index === 0 ? 'eager' : 'lazy'}
+          src={banner.src}
+          alt={alt}
+          width={banner.width}
+          height={banner.height}
+          loading="lazy"
+          decoding="async"
+          className="h-auto w-full"
         />
       </Link>
+    </section>
+  )
+}
 
-      {slides.length > 1 && (
-        <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-1.5">
-          {slides.map((item, i) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setIndex(i)}
-              aria-label={t('home.showSlide', { n: i + 1 })}
-              aria-current={i === index}
-              className={cx(
-                'h-1.5 rounded-full shadow-card transition-all',
-                i === index ? 'w-7 bg-white' : 'w-1.5 bg-white/60 hover:bg-white/85',
-              )}
-            />
-          ))}
-        </div>
-      )}
+/** Wide category tiles cut from the category banners. */
+function CategoryTiles() {
+  return (
+    <section className="mt-8">
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        {HOME_TILES.map((tile) => (
+          <li key={tile.slug}>
+            <Link
+              to={`/category/${tile.slug}`}
+              className="block overflow-hidden rounded-lg transition-shadow hover:shadow-raised"
+            >
+              <img
+                src={tile.banner.src}
+                alt={`${tile.name} at Upokoron`}
+                width={tile.banner.width}
+                height={tile.banner.height}
+                loading="lazy"
+                decoding="async"
+                className="h-auto w-full"
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -158,7 +287,10 @@ function CategorySidebar() {
   const categories = query.data ?? []
 
   return (
-    <aside className="hidden w-64 shrink-0 flex-col overflow-hidden rounded-lg border border-ink-200 bg-white lg:flex lg:h-[25rem]">
+    // The list takes the hero's height rather than setting its own: the hero
+    // keeps its artwork's shape, and the column scrolls inside that.
+    <aside className="relative hidden w-64 shrink-0 overflow-hidden rounded-lg border border-ink-200 bg-white lg:block">
+      <div className="absolute inset-0 flex flex-col">
       <h2 className="flex shrink-0 items-center gap-2 bg-brand-600 px-4 py-3.5 font-semibold text-white">
         <SlidersHorizontal className="h-4.5 w-4.5" aria-hidden="true" />
         {t('header.allCategories')}
@@ -205,6 +337,7 @@ function CategorySidebar() {
             ))}
           </ul>
         )}
+      </div>
       </div>
     </aside>
   )
@@ -450,6 +583,8 @@ export function HomePage() {
 
       <TrendingSection />
 
+      <PromoStrip banner={BANNERS.offerSale} to="/products" alt="Big gadget sale at Upokoron" />
+
       {sections.isLoading || latest.isLoading ? (
         <section className="mt-8">
           <div className="mb-3 h-6 w-32 animate-pulse rounded bg-ink-200" />
@@ -460,7 +595,13 @@ export function HomePage() {
           </div>
         </section>
       ) : hasSections ? (
-        sections.data.map((section) => <CategorySection key={section.id} section={section} />)
+        sections.data.map((section, i) => (
+          <Fragment key={section.id}>
+            <CategorySection section={section} />
+            {/* Halfway down the category sections, a row of wide tiles. */}
+            {i === Math.min(3, sections.data.length - 1) && <CategoryTiles />}
+          </Fragment>
+        ))
       ) : (latest.data?.data ?? []).length > 0 ? (
         <CategorySection
           section={{ id: 'latest', name: t('home.latestProducts'), slug: '', products: latest.data.data }}
@@ -473,6 +614,12 @@ export function HomePage() {
           />
         </div>
       )}
+
+      <PromoStrip
+        banner={BANNERS.codDelivery}
+        to="/terms"
+        alt="Cash on delivery anywhere in Bangladesh"
+      />
     </div>
   )
 }

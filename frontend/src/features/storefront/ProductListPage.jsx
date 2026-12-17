@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams, useSearchParams } from 'react-router-dom'
+import { categoryBanner } from '../../lib/banners'
 import { PackageOpen } from 'lucide-react'
 import { get } from '../../lib/api'
 import { EmptyState, ErrorState, Pagination } from '../../components/ui'
@@ -160,10 +161,36 @@ export function ProductListPage() {
     </div>
   )
 
+  /*
+   * The category's banner across the top of the page. A sub-category shows
+   * its parent's, and its alt text names the category the artwork is for.
+   * The H1 below stays: the picture is decoration on top of it, not a
+   * replacement for the page's heading.
+   */
+  const banner = search ? null : categoryBanner(category, categories)
+  const bannerOwner = banner
+    ? categories.find((parent) => parent.slug === category) ??
+      categories.find((parent) => parent.children?.some((child) => child.slug === category))
+    : null
+
   return (
-    // Flex, not a two-column grid: when every filter block is switched off
-    // or empty the sidebar renders nothing, and a grid would still hold its
-    // 16rem column and its gap open beside the products.
+    <>
+      {banner && (
+        <div className="mb-6 overflow-hidden rounded-lg">
+          <img
+            src={banner.src}
+            alt={`${bannerOwner?.name ?? heading} at Upokoron`}
+            width={banner.width}
+            height={banner.height}
+            fetchPriority="high"
+            className="h-auto w-full"
+          />
+        </div>
+      )}
+
+    {/* Flex, not a two-column grid: when every filter block is switched off
+        or empty the sidebar renders nothing, and a grid would still hold its
+        16rem column and its gap open beside the products. */}
     <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
       <ProductFilters
         settings={settings}
@@ -177,5 +204,6 @@ export function ProductListPage() {
 
       <div className="min-w-0 flex-1">{grid}</div>
     </div>
+    </>
   )
 }

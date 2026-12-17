@@ -527,7 +527,7 @@ function ClassicHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) {
   return (
     <header className="sticky top-0 z-30 bg-header text-header-ink shadow-sm">
       <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-3 sm:px-4 lg:gap-5">
-        <Logo settings={settings} variant="header" />
+        <Logo settings={settings} variant="header" className="[&_img]:h-9 lg:[&_img]:h-11" />
 
         <SearchBar className="hidden max-w-sm flex-1 md:block lg:max-w-md" />
 
@@ -854,7 +854,7 @@ function CategoriesHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) 
 
       <header className="sticky top-0 z-30 bg-header text-header-ink shadow-sm">
         <div className="mx-auto grid h-16 max-w-[1400px] grid-cols-[auto_1fr_auto] items-center gap-3 px-3 sm:px-4 lg:gap-5">
-          <Logo settings={settings} variant="header" />
+          <Logo settings={settings} variant="header" className="[&_img]:h-9 lg:[&_img]:h-11" />
 
           {/* The middle grid column, not a flex sibling -- flex-1 grew to
               fill leftover space but stayed pinned to the logo's edge inside

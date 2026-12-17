@@ -104,6 +104,8 @@ const STRINGS = {
   // ----------------------------------------------------------- homepage
   'home.promotions': { en: 'Promotions', bn: 'প্রোমোশন' },
   'home.showSlide': { en: 'Show slide {n}', bn: '{n} নম্বর স্লাইড দেখান' },
+  'home.previousSlide': { en: 'Previous slide', bn: 'আগের স্লাইড' },
+  'home.nextSlide': { en: 'Next slide', bn: 'পরের স্লাইড' },
   'home.viewPromotion': { en: 'View this promotion', bn: 'এই অফারটি দেখুন' },
   'home.noCategoriesYet': { en: 'No categories yet.', bn: 'এখনো কোনো ক্যাটাগরি নেই।' },
   'home.itemsCount': { en: '{count} items', bn: '{count} টি পণ্য' },

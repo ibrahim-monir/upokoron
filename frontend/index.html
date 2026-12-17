@@ -26,7 +26,19 @@
     />
     <meta data-page-meta name="twitter:card" content="summary" />
 
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64x64.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/favicon-512x512.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
+    <!--
+      The home hero's first slide is the page's LCP image. Fetch it with the
+      HTML rather than waiting for the banner list from the API.
+    -->
+    <link rel="preload" as="image" type="image/webp" href="/banners/banner-home-hero.webp" fetchpriority="high" />
 
     <!--
       Hind Siliguri covers Bangla and Latin in one family. Loaded here rather
