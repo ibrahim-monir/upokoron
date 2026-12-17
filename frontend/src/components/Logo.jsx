@@ -36,7 +36,10 @@ const CANDIDATES = ['/logo.png', '/logo.svg', '/logo.webp', '/logo.jpg']
  * logo vanish the day the bar turned pink.
  */
 export function Logo({ settings, variant = 'natural', className, to = '/', showName = true }) {
-  const configured = settings?.store_logo
+  // The footer can carry its own logo drawn for a dark surface. When it is
+  // set it is shown as drawn -- no white knockout.
+  const footerLogo = variant === 'light' ? settings?.store_logo_footer : ''
+  const configured = footerLogo || settings?.store_logo
   const sources = configured ? [configured, ...CANDIDATES] : CANDIDATES
 
   const [index, setIndex] = useState(0)
@@ -94,7 +97,7 @@ export function Logo({ settings, variant = 'natural', className, to = '/', showN
           onError={() => setIndex((current) => current + 1)}
           className={cx(
             'h-10 w-auto object-contain',
-            variant === 'light' && 'brightness-0 invert',
+            variant === 'light' && !(footerLogo && index === 0) && 'brightness-0 invert',
             variant === 'header' && '[filter:var(--header-logo-filter)]',
           )}
         />

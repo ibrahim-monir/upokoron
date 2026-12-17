@@ -146,6 +146,11 @@ return [
             // blank, so dropping the file in is enough to brand the site.
             'store_logo' => '',
 
+            // A separate logo for the navy footer, made for a dark surface
+            // (e.g. a white wordmark). Blank means the footer reuses
+            // store_logo knocked out to solid white.
+            'store_logo_footer' => '',
+
             // Falls back to the static /favicon.svg shipped in the bundle
             // when blank. Swapped in client-side (see useFavicon), since the
             // browser tab icon is set once at page load and cannot come from

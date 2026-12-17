@@ -132,7 +132,11 @@ const HINTS = {
 }
 
 /** Settings that hold an image URL, so they get a picker instead of a text box. */
-const IMAGE_KEYS = ['store_logo', 'store_favicon']
+const IMAGE_KEYS = ['store_logo', 'store_logo_footer', 'store_favicon']
+
+// Images shown on the dark footer: previewed on a dark tile so a white
+// logo is visible in the picker.
+const DARK_PREVIEW_KEYS = ['store_logo_footer']
 
 const CHOICES = {
   store_header_style: [
@@ -438,7 +442,12 @@ export default function SettingsPage() {
                 <Field key={key} label={humanise(key)} hint="Pick from the image library.">
                   {() => (
                     <div className="flex items-center gap-3">
-                      <span className="grid h-14 w-28 shrink-0 place-items-center overflow-hidden rounded-lg border border-ink-200 bg-ink-50">
+                      <span
+                        className={cx(
+                          'grid h-14 w-28 shrink-0 place-items-center overflow-hidden rounded-lg border border-ink-200',
+                          DARK_PREVIEW_KEYS.includes(key) ? 'bg-[#01327F]' : 'bg-ink-50',
+                        )}
+                      >
                         {value ? (
                           <img src={value} alt="" className="h-full w-full object-contain" />
                         ) : (
