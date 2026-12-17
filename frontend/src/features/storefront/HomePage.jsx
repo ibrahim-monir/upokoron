@@ -495,13 +495,16 @@ function CategoryChip({ category, style }) {
  * "trending" is a question about orders, and the storefront is never shown
  * order data.
  */
-export function TrendingSection() {
-  const { t } = useTranslation()
+/**
+ * The trending products query, shared by the section and by the home page
+ * (which needs to know whether the section shows, to place the sale strip
+ * after it). Same query key, so it is fetched once.
+ */
+function useTrending() {
   const settings = useStoreSettingsForHero()
 
   const days = Number(settings.data?.home_trending_days ?? 30)
   const enabled = settings.data?.home_trending_enabled !== false
-  const title = settings.data?.home_trending_title ?? t('home.trendingRightNow')
 
   const query = useQuery({
     queryKey: ['shop', 'trending', days],
@@ -514,10 +517,18 @@ export function TrendingSection() {
   })
 
   const products = query.data?.data ?? []
+  const shown = enabled && (query.isLoading || products.length > 0)
+
+  return { settings, query, products, enabled, shown }
+}
+
+export function TrendingSection() {
+  const { t } = useTranslation()
+  const { settings, query, products, shown } = useTrending()
+  const title = settings.data?.home_trending_title ?? t('home.trendingRightNow')
   const rail = useRail(products.length)
 
-  if (!enabled) return null
-  if (!query.isLoading && products.length === 0) return null
+  if (!shown) return null
 
   return (
     <section className="mt-8">
@@ -573,6 +584,10 @@ export function HomePage() {
 
   const hasSections = (sections.data ?? []).length > 0
 
+  // The sale strip follows the first product section: Trending when it has
+  // products, otherwise the first category section.
+  const trendingShown = useTrending().shown
+
   return (
     <div>
       <div className="flex gap-4">
@@ -587,6 +602,8 @@ export function HomePage() {
 
       <TrendingSection />
 
+      {trendingShown && <OfferStrip />}
+
       {sections.isLoading || latest.isLoading ? (
         <section className="mt-8">
           <div className="mb-3 h-6 w-32 animate-pulse rounded bg-ink-200" />
@@ -600,10 +617,7 @@ export function HomePage() {
         sections.data.map((section, i) => (
           <Fragment key={section.id}>
             <CategorySection section={section} />
-            {/* The sale strip follows the first product section. Trending
-                renders nothing when it has no products, so it is placed
-                after the first category section, which always shows. */}
-            {i === 0 && <OfferStrip />}
+            {i === 0 && !trendingShown && <OfferStrip />}
             {/* Halfway down the category sections, a row of wide tiles. */}
             {i === Math.min(3, sections.data.length - 1) && <CategoryTiles />}
           </Fragment>
@@ -613,7 +627,7 @@ export function HomePage() {
           <CategorySection
             section={{ id: 'latest', name: t('home.latestProducts'), slug: '', products: latest.data.data }}
           />
-          <OfferStrip />
+          {!trendingShown && <OfferStrip />}
         </>
       ) : (
         <div className="mt-8 rounded-lg border border-ink-200 bg-white">
