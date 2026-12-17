@@ -247,6 +247,10 @@ function PromoStrip({ banner, to, alt }) {
   )
 }
 
+function OfferStrip() {
+  return <PromoStrip banner={BANNERS.offerSale} to="/products" alt="Big gadget sale at Upokoron" />
+}
+
 /** Wide category tiles cut from the category banners. */
 function CategoryTiles() {
   return (
@@ -583,8 +587,6 @@ export function HomePage() {
 
       <TrendingSection />
 
-      <PromoStrip banner={BANNERS.offerSale} to="/products" alt="Big gadget sale at Upokoron" />
-
       {sections.isLoading || latest.isLoading ? (
         <section className="mt-8">
           <div className="mb-3 h-6 w-32 animate-pulse rounded bg-ink-200" />
@@ -598,14 +600,21 @@ export function HomePage() {
         sections.data.map((section, i) => (
           <Fragment key={section.id}>
             <CategorySection section={section} />
+            {/* The sale strip follows the first product section. Trending
+                renders nothing when it has no products, so it is placed
+                after the first category section, which always shows. */}
+            {i === 0 && <OfferStrip />}
             {/* Halfway down the category sections, a row of wide tiles. */}
             {i === Math.min(3, sections.data.length - 1) && <CategoryTiles />}
           </Fragment>
         ))
       ) : (latest.data?.data ?? []).length > 0 ? (
-        <CategorySection
-          section={{ id: 'latest', name: t('home.latestProducts'), slug: '', products: latest.data.data }}
-        />
+        <>
+          <CategorySection
+            section={{ id: 'latest', name: t('home.latestProducts'), slug: '', products: latest.data.data }}
+          />
+          <OfferStrip />
+        </>
       ) : (
         <div className="mt-8 rounded-lg border border-ink-200 bg-white">
           <EmptyState
