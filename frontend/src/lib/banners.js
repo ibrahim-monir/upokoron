@@ -18,6 +18,9 @@ export const BANNERS = {
   personalCare: { src: '/banners/banner-personal-care.webp', width: 1920, height: 822 },
   toolsElectrical: { src: '/banners/banner-tools-electrical.webp', width: 1920, height: 822 },
   components: { src: '/banners/banner-components.webp', width: 1920, height: 822 },
+  accessories: { src: '/banners/banner-accessories.webp', width: 1920, height: 822 },
+  powerTools: { src: '/banners/banner-power-tools.webp', width: 1920, height: 822 },
+  stationery: { src: '/banners/banner-stationery.webp', width: 1920, height: 822 },
 }
 
 /** Pixel size of a banner by its URL, for slides that come from the API. */
@@ -42,6 +45,9 @@ export const CATEGORY_BANNERS = {
   'personal-care': BANNERS.personalCare,
   'tools-electrical': BANNERS.toolsElectrical,
   components: BANNERS.components,
+  accessories: BANNERS.accessories,
+  'power-tools': BANNERS.powerTools,
+  stationery: BANNERS.stationery,
   electronics: BANNERS.homeHero,
   'consumer-electronics': BANNERS.homeHero,
 }
