@@ -528,10 +528,20 @@ function ClassicHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) {
 
   return (
     <header className="sticky top-0 z-30 bg-header text-header-ink shadow-sm">
-      <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-3 sm:px-4 lg:gap-5">
-        <Logo settings={settings} variant="header" className="[&_img]:h-9 lg:[&_img]:h-11" />
+      <div className="relative mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-3 sm:px-4 lg:gap-5">
+        <button
+          type="button"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-label={menuOpen ? t('header.closeMenu') : t('header.openMenu')}
+          aria-expanded={menuOpen}
+          className="rounded-md p-1.5 text-header-ink hover:bg-header-line lg:hidden"
+        >
+          {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+        </button>
 
-        <SearchBar className="hidden max-w-sm flex-1 md:block lg:max-w-md" />
+        <Logo settings={settings} variant="header" className="absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0 [&_img]:h-9 lg:[&_img]:h-11" />
+
+        <SearchBar className="hidden max-w-sm flex-1 lg:block lg:max-w-md" />
 
         <nav className="hidden items-center gap-5 lg:flex">
           <NavLink to="/products" className="whitespace-nowrap text-sm font-semibold text-header-muted hover:text-header-ink">
@@ -551,7 +561,7 @@ function ClassicHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) {
         <div className="ml-auto flex items-center gap-3 lg:gap-4">
           <LanguageToggle />
 
-          <div className="hidden items-center gap-4 sm:flex">
+          <div className="hidden items-center gap-4 lg:flex">
             <IconCounter icon={ShoppingCart} onClick={openCart} label={t('header.cart')} count={cartCount} />
             <IconCounter icon={Heart} to="/wishlist" label={t('header.wishlist')} count={wishlistCount} />
           </div>
@@ -573,25 +583,16 @@ function ClassicHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) {
               className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-header-muted hover:text-header-ink"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
-              {t('header.login')}
+              <span className="hidden sm:inline">{t('header.login')}</span>
             </Link>
           )}
 
-          <button
-            type="button"
-            onClick={() => setMenuOpen((open) => !open)}
-            aria-label={menuOpen ? t('header.closeMenu') : t('header.openMenu')}
-            aria-expanded={menuOpen}
-            className="rounded-md p-1.5 text-header-ink hover:bg-header-line lg:hidden"
-          >
-            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
         </div>
       </div>
 
       {menuOpen && (
         <div className="border-t border-header-line px-3 pb-4 pt-3 lg:hidden">
-          <div className="md:hidden">
+          <div className="lg:hidden">
             <SearchBar />
           </div>
 
@@ -608,6 +609,9 @@ function ClassicHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) {
             </NavLink>
             <NavLink to="/contact" className="text-sm font-medium text-header-ink" onClick={() => setMenuOpen(false)}>
               {t('header.contact')}
+            </NavLink>
+            <NavLink to="/wishlist" className="text-sm font-medium text-header-ink" onClick={() => setMenuOpen(false)}>
+              {t('header.wishlist')}
             </NavLink>
 
             {user ? (
@@ -855,21 +859,31 @@ function CategoriesHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) 
       <TopBar settings={settings} />
 
       <header className="sticky top-0 z-30 bg-header text-header-ink shadow-sm">
-        <div className="mx-auto grid h-16 max-w-[1400px] grid-cols-[auto_1fr_auto] items-center gap-3 px-3 sm:px-4 lg:gap-5">
-          <Logo settings={settings} variant="header" className="[&_img]:h-9 lg:[&_img]:h-11" />
+        <div className="relative mx-auto grid h-16 max-w-[1400px] grid-cols-[auto_1fr_auto] items-center gap-3 px-3 sm:px-4 lg:gap-5">
+          <button
+          type="button"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-label={menuOpen ? t('header.closeMenu') : t('header.openMenu')}
+          aria-expanded={menuOpen}
+          className="rounded-md p-1.5 text-header-ink hover:bg-header-line lg:hidden"
+        >
+          {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+        </button>
+
+        <Logo settings={settings} variant="header" className="absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0 [&_img]:h-9 lg:[&_img]:h-11" />
 
           {/* The middle grid column, not a flex sibling -- flex-1 grew to
               fill leftover space but stayed pinned to the logo's edge inside
               it, so the search bar looked left-aligned rather than centred
               whenever the logo and the icon cluster were different widths. */}
-          <div className="hidden justify-center md:flex">
+          <div className="hidden justify-center lg:flex">
             <SearchBar className="w-full max-w-md" />
           </div>
 
-          <div className="flex items-center gap-3 lg:gap-4">
+          <div className="flex items-center justify-self-end gap-3 lg:gap-4">
             <LanguageToggle />
 
-            <div className="hidden items-center gap-4 sm:flex">
+            <div className="hidden items-center gap-4 lg:flex">
               <IconCounter icon={ShoppingCart} onClick={openCart} label={t('header.cart')} count={cartCount} />
               <IconCounter icon={Heart} to="/wishlist" label={t('header.wishlist')} count={wishlistCount} />
             </div>
@@ -891,25 +905,16 @@ function CategoriesHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) 
                 className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-header-muted hover:text-header-ink"
               >
                 <LogIn className="h-4 w-4" aria-hidden="true" />
-                {t('header.login')}
+                <span className="hidden sm:inline">{t('header.login')}</span>
               </Link>
             )}
 
-            <button
-              type="button"
-              onClick={() => setMenuOpen((open) => !open)}
-              aria-label={menuOpen ? t('header.closeMenu') : t('header.openMenu')}
-              aria-expanded={menuOpen}
-              className="rounded-md p-1.5 text-header-ink hover:bg-header-line lg:hidden"
-            >
-              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
           </div>
         </div>
 
         {menuOpen && (
           <div className="border-t border-header-line px-3 pb-4 pt-3 lg:hidden">
-            <div className="md:hidden">
+            <div className="lg:hidden">
               <SearchBar />
             </div>
 
@@ -927,6 +932,9 @@ function CategoriesHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) 
 
               <NavLink to="/track" className="text-sm font-medium text-header-ink" onClick={() => setMenuOpen(false)}>
                 {t('header.orderTrack')}
+              </NavLink>
+              <NavLink to="/wishlist" className="text-sm font-medium text-header-ink" onClick={() => setMenuOpen(false)}>
+                {t('header.wishlist')}
               </NavLink>
 
               {user ? (
