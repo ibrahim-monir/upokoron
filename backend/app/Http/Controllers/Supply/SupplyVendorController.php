@@ -26,6 +26,14 @@ class SupplyVendorController extends Controller {
    ->when($q!=='',fn($x)=>$x->whereHas('variation',fn($v)=>$v->where('sku','like',"%$q%")->orWhereHas('product',fn($p)=>$p->where('name','like',"%$q%"))))
    ->orderByDesc('id')->paginate(60)->withQueryString();
   return view('supply.guest_products',['products'=>$products,'categories'=>SupplyCategory::where('is_active',true)->orderBy('name')->get(),'q'=>$q,'cat'=>$cat]); }
+ public function guestApi(Request $r){ $q=trim((string)$r->query('q','')); $cat=$r->query('category');
+  $products=SupplyProduct::with(['variation.product.primaryImage','variation.product.images','variation.inventory','category'])->where('is_active',true)
+   ->when($cat,fn($x)=>$x->where('supply_category_id',$cat))
+   ->when($q!=='',fn($x)=>$x->whereHas('variation',fn($v)=>$v->where('sku','like',"%$q%")->orWhereHas('product',fn($p)=>$p->where('name','like',"%$q%"))))
+   ->orderByDesc('id')->paginate(60)->withQueryString();
+  return response()->json(['success'=>true,'data'=>collect($products->items())->map(fn($p)=>['id'=>$p->id,'name'=>$p->name(),'sku'=>$p->variation?->sku,'category'=>$p->category?->name,'image'=>$p->imageUrl(),'in_stock'=>$p->available()>0])->values(),
+   'categories'=>SupplyCategory::where('is_active',true)->orderBy('name')->get(['id','name']),
+   'meta'=>['current_page'=>$products->currentPage(),'last_page'=>$products->lastPage(),'total'=>$products->total()]]); }
  public function logout(Request $r){ $r->session()->forget(['supply_vendor_id','supply_cart']); return redirect()->route('supply.login')->withCookie(cookie()->forget('supply_vendor_remember')); }
  private function vendor(Request $r): SupplyVendor { return $r->attributes->get('supplyVendor'); }
  public function home(Request $r){
