@@ -9,11 +9,11 @@
 <div class="sec" id="products"><h2>Today's Deals</h2><a href="#">See All →</a></div>
 <div class="grid">@foreach($products as $p)<div class="card"><img loading="lazy" src="{{ $p->imageUrl() ?: 'https://upokoron.com/banners/banner-accessories.webp' }}" alt="{{ $p->name() }}">
 <span class="heart"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 15 12 20.5 12 20.5z"/></svg></span><strong>{{ $p->name() }}</strong>@if(($frequent[$p->id]??0)>0)<span class="badge">Frequent</span>@endif
-<div class="price">৳{{ number_format($p->bulk_price,2) }}</div><div class="muted">Stock: {{ rtrim(rtrim(number_format($p->available(),3),'0'),'.') }} · {{ $p->variation?->sku }}</div>
-<form method="post" action="{{ route('supply.cart.add') }}">@csrf<input type="hidden" name="supply_product_id" value="{{ $p->id }}">
+@if($p->bulk_price>0)<div class="price">৳{{ number_format($p->bulk_price,2) }}</div>@else<div class="price">Call for price</div>@endif<div class="muted">{{ $p->available()>0 ? 'In stock' : 'Out of stock' }} · {{ $p->variation?->sku }}</div>
+@if($p->bulk_price>0)<form method="post" action="{{ route('supply.cart.add') }}">@csrf<input type="hidden" name="supply_product_id" value="{{ $p->id }}">
 <input name="quantity" type="number" min="1" value="1" id="qty-{{ $p->id }}">
 <div class="qtybtns">@foreach([10,20,50,100] as $n)<button type="button" onclick="document.getElementById('qty-{{ $p->id }}').value={{ $n }}">+{{ $n }}</button>@endforeach</div>
-<button>Add to cart</button></form></div>@endforeach</div>
+<button>Add to cart</button></form>@else<a class="btn secondary" href="tel:01928835756">Call 01928835756</a>@endif</div>@endforeach</div>
 {{ $products->links() }}
 @if($cart)<div class="sticky"><h3>Cart</h3><form method="post" action="{{ route('supply.cart.set') }}">@csrf
 @php($total=0)

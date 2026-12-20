@@ -13,7 +13,7 @@ class SupplyOrderService {
   return DB::transaction(function() use ($vendor,$lines,$source,$note){
    $order=SupplyOrder::create(['supply_vendor_id'=>$vendor->id,'status'=>'pending','source'=>$source,'note'=>$note]);
    $total=0;
-   foreach($lines as $line){ $p=SupplyProduct::with('variation.product')->findOrFail($line['supply_product_id']); $qty=(int)$line['quantity']; if($qty<1) continue;
+   foreach($lines as $line){ $p=SupplyProduct::with('variation.product')->findOrFail($line['supply_product_id']); if(!$p->is_active) throw new \InvalidArgumentException($p->name().' is not available for supply order.'); if((float)$p->bulk_price<=0) throw new \InvalidArgumentException('Bulk price is not set for '.$p->name().' yet. Please call 01928835756.'); $qty=(int)$line['quantity']; if($qty<1) continue;
     $order->items()->create(['supply_product_id'=>$p->id,'product_variation_id'=>$p->product_variation_id,'product_name'=>$p->name(),'sku'=>$p->variation?->sku,'unit_price'=>$p->bulk_price,'quantity'=>$qty]);
     $total += (float)$p->bulk_price*$qty; }
    if($order->items()->count()===0) throw new \InvalidArgumentException('Add at least one product.');

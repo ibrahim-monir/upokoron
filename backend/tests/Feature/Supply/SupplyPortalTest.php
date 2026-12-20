@@ -7,6 +7,7 @@ use App\Models\SupplyOrder;
 use App\Models\SupplyProduct;
 use App\Models\SupplyVendor;
 use App\Services\Inventory\InventoryService;
+use App\Services\SupplyPortal\SupplyCatalogueSync;
 use App\Services\SupplyPortal\SupplyOrderService;
 use Database\Seeders\ChartOfAccountsSeeder;
 use Database\Seeders\FiscalYearSeeder;
@@ -55,5 +56,29 @@ class SupplyPortalTest extends TestCase {
   $svc->approveExchange($ex->fresh('item')); $this->assertSame('ready',$ex->fresh()->status);
   $svc->completeExchange($ex->fresh('item')); $ex->refresh(); $this->assertSame('completed',$ex->status); $this->assertSame(1,$ex->defective_quantity);
   $this->assertSame('17.000',(string)$this->stock()->quantity);
+ }
+
+ public function test_catalogue_sync_imports_website_products_price_pending(): void {
+  SupplyProduct::query()->delete();
+  $result=app(SupplyCatalogueSync::class)->sync();
+  $this->assertSame(1,$result['synced']);
+  $sp=SupplyProduct::firstOrFail();
+  $this->assertSame($this->variation->id,$sp->product_variation_id);
+  $this->assertSame('0.00',(string)$sp->bulk_price);
+  $this->assertTrue($sp->is_active);
+  // Idempotent: second sync creates no duplicate and keeps admin bulk price.
+  $sp->update(['bulk_price'=>250]);
+  app(SupplyCatalogueSync::class)->sync();
+  $this->assertSame(1,SupplyProduct::count());
+  $this->assertSame('250.00',(string)SupplyProduct::firstOrFail()->bulk_price);
+  // Guest API shows product without price or exact stock.
+  $this->call('GET','http://supply.upokoron.com/api/products')->assertOk()
+   ->assertJsonPath('meta.total',1)->assertJsonPath('data.0.in_stock',true)
+   ->assertJsonMissingPath('data.0.bulk_price')->assertJsonMissingPath('data.0.stock');
+ }
+ public function test_price_pending_product_cannot_be_ordered(): void {
+  $this->supply->update(['bulk_price'=>0]);
+  $this->expectException(\InvalidArgumentException::class);
+  app(SupplyOrderService::class)->createOrder($this->vendor,[['supply_product_id'=>$this->supply->id,'quantity'=>1]],'vendor');
  }
 }

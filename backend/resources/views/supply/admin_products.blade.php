@@ -1,5 +1,8 @@
 @extends('supply.layout')@section('content')<h1>Wholesale Products</h1>
-@foreach($supply as $p)<div class="card"><strong>{{ $p->name() }}</strong> <span class="muted">{{ $p->variation?->sku }} · Stock {{ $p->available() }} · Category {{ $p->category?->name ?? 'None' }}</span>
+<div class="card"><strong>Website catalogue connected.</strong> Active website products sync automatically (shared stock). Bulk price is never auto-set — set it below per product.
+<div style="margin-top:8px"><a class="badge" href="{{ route('supply.admin.products') }}">All products</a> <a class="badge" href="{{ route('supply.admin.products',['filter'=>'price_pending']) }}">Price pending ({{ $pricePending ?? 0 }})</a></div>
+<form method="get" style="margin-top:8px"><input name="q" value="{{ $q }}" placeholder="Search supply product / SKU">@if(($filter??null)==='price_pending')<input type="hidden" name="filter" value="price_pending">@endif<button>Search</button></form></div>
+@foreach($supply as $p)<div class="card"><strong>{{ $p->name() }}</strong> <span class="muted">{{ $p->variation?->sku }} · Stock {{ $p->available() }} · Category {{ $p->category?->name ?? 'None' }} · Retail ৳{{ $p->variation?->selling_price }}</span>@if($p->bulk_price<=0) <span class="badge" style="background:#fdecec;color:#b91c1c">Price pending</span>@endif
 <form method="post" action="{{ route('supply.admin.product.update',$p) }}">@csrf<label>Bulk price<input name="bulk_price" type="number" step="0.01" value="{{ $p->bulk_price }}"></label>
 <label>Category<select name="supply_category_id"><option value="">No category</option>@foreach($categories as $c)<option value="{{ $c->id }}" @selected($p->supply_category_id===$c->id)>{{ $c->name }}</option>@endforeach</select></label>
 <label><input type="checkbox" name="is_active" value="1" @checked($p->is_active) style="width:auto"> Active</label><button>Save</button></form></div>@endforeach

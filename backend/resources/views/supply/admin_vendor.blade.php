@@ -3,7 +3,7 @@
 <a class="btn secondary" href="{{ route('supply.admin.vendor.edit',$vendor) }}">Edit vendor / reset PIN</a>
 @if($waLink)<a class="btn green" target="_blank" href="{{ $waLink }}">Send WhatsApp welcome (login + PIN)</a>@else<p class="muted">To resend login details, edit vendor and set a new PIN, then send WhatsApp welcome.</p>@endif</div>
 <div class="card"><h3>Create order for this vendor</h3><form method="post" action="{{ route('supply.admin.order.create') }}">@csrf<input type="hidden" name="supply_vendor_id" value="{{ $vendor->id }}">
-@foreach($products as $p)<div>{{ $p->name() }} — ৳{{ number_format($p->bulk_price,2) }} (stock {{ $p->available() }}) <input style="width:90px;display:inline" type="number" min="0" name="qty[{{ $p->id }}]" placeholder="Qty"></div>@endforeach
+@foreach($products as $p)<div>{{ $p->name() }} — @if($p->bulk_price>0)৳{{ number_format($p->bulk_price,2) }} (stock {{ $p->available() }}) <input style="width:90px;display:inline" type="number" min="0" name="qty[{{ $p->id }}]" placeholder="Qty">@else<span class="badge" style="background:#fdecec;color:#b91c1c">Price pending — set bulk price in Products first</span>@endif</div>@endforeach
 <input name="note" placeholder="Note"><button>Create order</button></form></div>
 <h2>Orders</h2>@foreach($vendor->orders as $o)<div class="card"><a href="{{ route('supply.admin.order',$o) }}">Order #{{ $o->id }}</a> <span class="badge">{{ $o->status }}</span> Total ৳{{ number_format($o->total,2) }} Due ৳{{ number_format($o->due(),2) }}</div>@endforeach
 <h2>Exchanges</h2>@foreach($vendor->exchanges as $ex)<div class="card">{{ $ex->item->product_name }} ×{{ $ex->quantity }} <span class="badge">{{ $ex->status }}</span> {{ $ex->reason }}</div>@endforeach@endsection

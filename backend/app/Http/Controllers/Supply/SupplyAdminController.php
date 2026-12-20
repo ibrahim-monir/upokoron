@@ -9,6 +9,7 @@ use App\Models\SupplyOrder;
 use App\Models\SupplyProduct;
 use App\Models\SupplyVendor;
 use App\Models\User;
+use App\Services\SupplyPortal\SupplyCatalogueSync;
 use App\Services\SupplyPortal\SupplyOrderService;
 use App\Support\BangladeshAreas;
 use Illuminate\Http\Request;
@@ -50,10 +51,14 @@ class SupplyAdminController extends Controller {
   if($r->filled('pin')){ $data['pin_hash']=Hash::make($r->pin); session(['supply_welcome_pin_'.$vendor->id=>$r->pin]); }
   $data['is_active']=$r->boolean('is_active',true); $vendor->update($data); return redirect()->route('supply.admin.vendor',$vendor)->with('success','Vendor updated.'); }
  // Products & categories
- public function products(Request $r){ $q=trim((string)$r->query('q',''));
-  $supply=SupplyProduct::with(['variation.product.primaryImage','variation.inventory','category'])->orderByDesc('id')->get();
+ public function products(Request $r){ app(SupplyCatalogueSync::class)->syncIfStale(); $q=trim((string)$r->query('q','')); $filter=$r->query('filter');
+  $supply=SupplyProduct::with(['variation.product.primaryImage','variation.inventory','category'])
+   ->when($filter==='price_pending',fn($x)=>$x->where('bulk_price','<=',0)->where('is_active',true))
+   ->when($q,fn($x)=>$x->whereHas('variation',fn($v)=>$v->where('sku','like',"%$q%")->orWhereHas('product',fn($pr)=>$pr->where('name','like',"%$q%"))))
+   ->orderByRaw('CASE WHEN bulk_price<=0 THEN 0 ELSE 1 END')->orderByDesc('id')->get();
+  $pricePending=SupplyProduct::where('is_active',true)->where('bulk_price','<=',0)->count();
   $variations=ProductVariation::with(['product.category','inventory'])->where('is_active',true)->when($q,fn($x)=>$x->where('sku','like',"%$q%")->orWhereHas('product',fn($p)=>$p->where('name','like',"%$q%")))->orderByDesc('id')->limit(100)->get();
-  return view('supply.admin_products',['supply'=>$supply,'variations'=>$variations,'categories'=>SupplyCategory::orderBy('name')->get(),'q'=>$q]); }
+  return view('supply.admin_products',['supply'=>$supply,'variations'=>$variations,'categories'=>SupplyCategory::orderBy('name')->get(),'q'=>$q,'filter'=>$filter,'pricePending'=>$pricePending]); }
  public function productStore(Request $r){ $r->validate(['product_variation_id'=>'required|exists:product_variations,id','bulk_price'=>'required|numeric|min:0','supply_category_id'=>'nullable|exists:supply_categories,id']);
   SupplyProduct::updateOrCreate(['product_variation_id'=>$r->product_variation_id],['bulk_price'=>$r->bulk_price,'supply_category_id'=>$r->supply_category_id,'is_active'=>true]);
   return back()->with('success','Wholesale product saved.'); }
