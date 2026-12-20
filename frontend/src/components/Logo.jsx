@@ -61,7 +61,16 @@ export function Logo({ settings, variant = 'natural', className, to = '/', showN
   }, [exhausted, sources])
 
   return (
-    <Link to={to} className={cx('flex shrink-0 items-center gap-2.5', className)}>
+    <Link
+      to={to}
+      className={cx(
+        'flex shrink-0 items-center gap-2.5',
+        // Header logo sits on a white rounded chip (owner request) so the
+        // original artwork stays exact on the red-orange gradient bar.
+        variant === 'header' && 'rounded-xl bg-white px-2.5 py-1.5 shadow-sm',
+        className,
+      )}
+    >
       {exhausted ? (
         <>
           <span
@@ -98,7 +107,9 @@ export function Logo({ settings, variant = 'natural', className, to = '/', showN
           className={cx(
             'h-10 w-auto object-contain',
             variant === 'light' && !(footerLogo && index === 0) && 'brightness-0 invert',
-            variant === 'header' && '[filter:var(--header-logo-filter)]',
+            // No knockout filter in the header: the white chip behind the
+            // logo means the original colours read as drawn.
+            variant === 'header' && 'object-contain',
           )}
         />
       )}
