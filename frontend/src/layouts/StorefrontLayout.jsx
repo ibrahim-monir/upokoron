@@ -5,6 +5,8 @@ import {
   ImageOff,
   Loader2,
   Gift,
+  Home,
+  LayoutGrid,
   Heart,
   LogIn,
   Megaphone,
@@ -981,7 +983,7 @@ export function StorefrontLayout() {
 
       <Footer settings={settings} />
 
-      <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-3">
+      <div className="fixed bottom-24 right-5 z-40 lg:bottom-5 flex flex-col items-end gap-3">
         <WhatsAppChat settings={settings} />
       </div>
 
@@ -994,13 +996,20 @@ export function StorefrontLayout() {
         type="button"
         onClick={openCart}
         aria-label={`Cart, ${cartCount} item${cartCount === 1 ? '' : 's'}`}
-        className="fixed right-0 top-1/2 z-40 flex -translate-y-1/2 flex-col items-center gap-1 rounded-l-lg bg-brand-600 px-2.5 py-3.5 text-white shadow-raised transition-colors hover:bg-brand-700"
+        className="fixed right-0 top-1/2 z-40 hidden lg:flex -translate-y-1/2 flex-col items-center gap-1 rounded-l-lg bg-brand-600 px-2.5 py-3.5 text-white shadow-raised transition-colors hover:bg-brand-700"
       >
         <ShoppingBag className="h-5 w-5" aria-hidden="true" />
         <span className="tabular whitespace-nowrap text-[11px] font-semibold leading-none">
           {cartCount} {cartCount === 1 ? 'Item' : 'Items'}
         </span>
       </button>
+
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-stretch justify-around border-t border-gray-100 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(15,23,42,0.10)] lg:hidden" aria-label="Mobile">
+        <NavLink to="/" className={({isActive})=>`flex flex-col items-center gap-0.5 px-3 py-2 text-[11px] font-bold ${isActive?'text-[#ff2e1f]':'text-gray-500'}`}><Home className="h-5 w-5"/>Home</NavLink>
+        <NavLink to="/products" className={({isActive})=>`flex flex-col items-center gap-0.5 px-3 py-2 text-[11px] font-bold ${isActive?'text-[#ff2e1f]':'text-gray-500'}`}><LayoutGrid className="h-5 w-5"/>Categories</NavLink>
+        <button type="button" onClick={openCart} className="relative flex flex-col items-center gap-0.5 px-3 py-2 text-[11px] font-bold text-gray-500"><ShoppingCart className="h-5 w-5"/>Cart{cartCount>0&&<span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ff2e1f] px-1 text-[10px] font-black text-white">{cartCount}</span>}</button>
+        <NavLink to={user?'/account':'/login'} className={({isActive})=>`flex flex-col items-center gap-0.5 px-3 py-2 text-[11px] font-bold ${isActive?'text-[#ff2e1f]':'text-gray-500'}`}><User className="h-5 w-5"/>Account</NavLink>
+      </nav>
 
       <CartDrawer />
     </div>

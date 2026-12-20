@@ -407,3 +407,17 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Sample app UI — mobile only, desktop unchanged */
+@media (max-width: 1023px) {
+  body { background:#f6f6f6; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  header.sticky { background: linear-gradient(135deg,#ff2e1f,#ff7a00) !important; color:#fff !important; border:0; box-shadow:0 8px 24px rgba(255,60,20,.25); }
+  header.sticky a, header.sticky button, header.sticky span { color:#fff !important; }
+  header.sticky input { border-radius:999px !important; border:0 !important; padding-left:16px !important; box-shadow:0 4px 14px rgba(0,0,0,.12); }
+  main img { border-radius:14px; }
+  .bg-brand-600, .bg-brand-700 { background: linear-gradient(90deg,#ff2e1f,#ff7a00) !important; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  button:active, a:active { transform: scale(.97); }
+  [class*="rounded"] { }
+  .shadow-sm, .shadow, .shadow-raised { box-shadow: 0 6px 20px rgba(15,23,42,.08) !important; }
+}
