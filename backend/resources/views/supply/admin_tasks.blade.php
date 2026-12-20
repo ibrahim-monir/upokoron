@@ -1,0 +1,1 @@
+@extends('supply.layout')@section('content')<h1>Today's Tasks</h1>@include('supply._tasks',['tasks'=>$tasks])@endsection

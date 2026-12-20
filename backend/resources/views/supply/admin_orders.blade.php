@@ -1,0 +1,3 @@
+@extends('supply.layout')@section('content')<h1>Orders</h1><p>@foreach(['','pending','confirmed','packing','partially_delivered','delivered','cancelled'] as $s)<a class="badge" href="{{ route('supply.admin.orders',['status'=>$s]) }}">{{ $s?:'All' }}</a>@endforeach</p>
+@foreach($orders as $o)<div class="card"><a href="{{ route('supply.admin.order',$o) }}">Order #{{ $o->id }}</a> {{ $o->vendor->shop_name }} ({{ $o->vendor->thana }}) <span class="badge">{{ $o->status }}</span><div>Total ৳{{ number_format($o->total,2) }} · Delivered ৳{{ number_format($o->delivered_total,2) }} · Due ৳{{ number_format($o->due(),2) }}</div></div>@endforeach{{ $orders->links() }}
+<a class="btn secondary" href="{{ route('supply.admin.export','orders') }}">Export orders CSV</a>@endsection

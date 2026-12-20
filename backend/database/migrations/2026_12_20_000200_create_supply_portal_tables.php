@@ -1,0 +1,16 @@
+<?php
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+return new class extends Migration {
+ public function up(): void {
+  Schema::create('supply_categories', function (Blueprint $t) { $t->id(); $t->string('name'); $t->boolean('is_active')->default(true); $t->timestamps(); });
+  Schema::create('supply_vendors', function (Blueprint $t) { $t->id(); $t->string('shop_name'); $t->string('owner_name')->nullable(); $t->string('mobile')->unique(); $t->string('whatsapp')->nullable(); $t->string('pin_hash'); $t->string('district')->nullable(); $t->string('thana')->nullable(); $t->string('address')->nullable(); $t->boolean('is_active')->default(true); $t->string('remember_token_hash')->nullable(); $t->timestamp('last_login_at')->nullable(); $t->timestamps(); });
+  Schema::create('supply_products', function (Blueprint $t) { $t->id(); $t->foreignId('product_variation_id')->unique()->constrained()->cascadeOnDelete(); $t->foreignId('supply_category_id')->nullable()->constrained()->nullOnDelete(); $t->decimal('bulk_price',12,2); $t->boolean('is_active')->default(true); $t->timestamps(); });
+  Schema::create('supply_orders', function (Blueprint $t) { $t->id(); $t->foreignId('supply_vendor_id')->constrained()->cascadeOnDelete(); $t->string('status')->default('pending'); $t->string('source')->default('vendor'); $t->decimal('total',12,2)->default(0); $t->decimal('delivered_total',12,2)->default(0); $t->decimal('cost_total',12,2)->default(0); $t->date('due_date')->nullable(); $t->text('note')->nullable(); $t->json('history')->nullable(); $t->timestamp('delivered_at')->nullable(); $t->timestamps(); });
+  Schema::create('supply_order_items', function (Blueprint $t) { $t->id(); $t->foreignId('supply_order_id')->constrained()->cascadeOnDelete(); $t->foreignId('supply_product_id')->nullable()->constrained()->nullOnDelete(); $t->foreignId('product_variation_id')->constrained(); $t->string('product_name'); $t->string('sku')->nullable(); $t->decimal('unit_price',12,2); $t->unsignedInteger('quantity'); $t->unsignedInteger('reserved_quantity')->default(0); $t->unsignedInteger('delivered_quantity')->default(0); $t->decimal('cost_total',12,2)->default(0); $t->timestamps(); });
+  Schema::create('supply_payments', function (Blueprint $t) { $t->id(); $t->foreignId('supply_order_id')->constrained()->cascadeOnDelete(); $t->decimal('amount',12,2); $t->string('method')->default('cash'); $t->string('note')->nullable(); $t->timestamps(); });
+  Schema::create('supply_exchanges', function (Blueprint $t) { $t->id(); $t->foreignId('supply_vendor_id')->constrained()->cascadeOnDelete(); $t->foreignId('supply_order_id')->constrained()->cascadeOnDelete(); $t->foreignId('supply_order_item_id')->constrained()->cascadeOnDelete(); $t->unsignedInteger('quantity'); $t->string('reason'); $t->string('status')->default('requested'); $t->unsignedInteger('defective_quantity')->default(0); $t->string('note')->nullable(); $t->timestamps(); });
+ }
+ public function down(): void { foreach (['supply_exchanges','supply_payments','supply_order_items','supply_orders','supply_products','supply_vendors','supply_categories'] as $t) Schema::dropIfExists($t); }
+};

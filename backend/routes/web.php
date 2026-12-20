@@ -62,3 +62,5 @@ Route::get('sitemap-{segment}-{batch}.xml', [SitemapController::class, 'show'])
     ->where(['segment' => '[a-z-]+', 'batch' => '[2-9][0-9]*'])
     ->withoutMiddleware('web')
     ->name('sitemap.show.batch');
+
+require __DIR__."/supply.php";

@@ -6,6 +6,8 @@ use App\Exceptions\BusinessRuleException;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureAdminAccess;
 use App\Http\Middleware\EnsureSupplySyncToken;
+use App\Http\Middleware\SupplyAdminAuth;
+use App\Http\Middleware\SupplyVendorAuth;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -51,6 +53,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.access' => EnsureAdminAccess::class,
             'account.active' => EnsureAccountIsActive::class,
             'supply.sync' => EnsureSupplySyncToken::class,
+            'supply.vendor' => SupplyVendorAuth::class,
+            'supply.admin' => SupplyAdminAuth::class,
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
         ]);
