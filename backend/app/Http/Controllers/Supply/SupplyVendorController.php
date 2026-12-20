@@ -61,6 +61,6 @@ class SupplyVendorController extends Controller {
   $item=$order->items()->findOrFail($r->supply_order_item_id); abort_if($r->quantity>$item->delivered_quantity,422,'Exchange quantity is more than delivered quantity.');
   SupplyExchange::create(['supply_vendor_id'=>$vendor->id,'supply_order_id'=>$order->id,'supply_order_item_id'=>$item->id,'quantity'=>$r->quantity,'reason'=>$r->reason,'status'=>'requested']);
   return back()->with('success','Exchange request sent.'); }
- public function manifest(){ return response()->json(['name'=>'Upokoron Supply','short_name'=>'Upokoron Supply','start_url'=>'/','display'=>'standalone','background_color'=>'#ffffff','theme_color'=>'#0b2a5b','icons'=>[]]); }
+ public function manifest(){ return response()->json(['name'=>'Upokoron Supply','short_name'=>'Upokoron Supply','start_url'=>'/','display'=>'standalone','background_color'=>'#ffffff','theme_color'=>'#ff2e1f','icons'=>[['src'=>'https://upokoron.com/brand/upokoron-icon-512.png','sizes'=>'512x512','type'=>'image/png','purpose'=>'any']]]); }
  public function serviceWorker(){ return response("self.addEventListener('fetch',e=>{});",200,['Content-Type'=>'application/javascript']); }
 }

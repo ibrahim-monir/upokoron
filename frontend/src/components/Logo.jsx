@@ -14,7 +14,7 @@ import { cx } from '../lib/format'
  * HTML and fails to decode. That still fires onError, which is what moves us
  * down the list -- but it is why "the request succeeded" proves nothing.
  */
-const CANDIDATES = ['/logo.png', '/logo.svg', '/logo.webp', '/logo.jpg']
+const CANDIDATES = ['/brand/upokoron-logo-transparent.png', '/logo.png', '/logo.svg', '/logo.webp', '/logo.jpg']
 
 /**
  * The store logo.
