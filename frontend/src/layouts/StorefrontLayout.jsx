@@ -528,7 +528,7 @@ function ClassicHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) {
 
   return (
     <header className="sticky top-0 z-30 bg-header text-header-ink shadow-sm">
-      <div className="relative mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-3 sm:px-4 lg:gap-5">
+      <div className="relative mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-3 px-3 sm:px-4 lg:justify-start lg:gap-5">
         <button
           type="button"
           onClick={() => setMenuOpen((open) => !open)}
@@ -539,7 +539,7 @@ function ClassicHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) {
           {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
 
-        <Logo settings={settings} variant="header" className="absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0 [&_img]:h-9 lg:[&_img]:h-11" />
+        <Logo settings={settings} variant="header" className="[&_img]:h-9 lg:[&_img]:h-11" />
 
         <SearchBar className="hidden max-w-sm flex-1 lg:block lg:max-w-md" />
 
@@ -558,7 +558,7 @@ function ClassicHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) {
           </NavLink>
         </nav>
 
-        <div className="ml-auto flex items-center gap-3 lg:gap-4">
+        <div className="contents lg:ml-auto lg:flex lg:items-center lg:gap-4">
           <LanguageToggle />
 
           <div className="hidden items-center gap-4 lg:flex">
@@ -575,7 +575,7 @@ function ClassicHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) {
               className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-header-muted hover:text-header-ink"
             >
               <User className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">{t('header.myAccount')}</span>
+              <span className="hidden lg:inline">{t('header.myAccount')}</span>
             </Link>
           ) : (
             <Link
@@ -583,7 +583,7 @@ function ClassicHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) {
               className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-header-muted hover:text-header-ink"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">{t('header.login')}</span>
+              <span className="hidden lg:inline">{t('header.login')}</span>
             </Link>
           )}
 
@@ -859,7 +859,7 @@ function CategoriesHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) 
       <TopBar settings={settings} />
 
       <header className="sticky top-0 z-30 bg-header text-header-ink shadow-sm">
-        <div className="relative mx-auto grid h-16 max-w-[1400px] grid-cols-[auto_1fr_auto] items-center gap-3 px-3 sm:px-4 lg:gap-5">
+        <div className="relative mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-3 px-3 sm:px-4 lg:grid lg:grid-cols-[auto_1fr_auto] lg:gap-5">
           <button
           type="button"
           onClick={() => setMenuOpen((open) => !open)}
@@ -870,7 +870,7 @@ function CategoriesHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) 
           {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
 
-        <Logo settings={settings} variant="header" className="absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0 [&_img]:h-9 lg:[&_img]:h-11" />
+        <Logo settings={settings} variant="header" className="[&_img]:h-9 lg:[&_img]:h-11" />
 
           {/* The middle grid column, not a flex sibling -- flex-1 grew to
               fill leftover space but stayed pinned to the logo's edge inside
@@ -880,7 +880,7 @@ function CategoriesHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) 
             <SearchBar className="w-full max-w-md" />
           </div>
 
-          <div className="flex items-center justify-self-end gap-3 lg:gap-4">
+          <div className="contents lg:flex lg:items-center lg:justify-self-end lg:gap-4">
             <LanguageToggle />
 
             <div className="hidden items-center gap-4 lg:flex">
@@ -897,7 +897,7 @@ function CategoriesHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) 
                 className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-header-muted hover:text-header-ink"
               >
                 <User className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">{t('header.myAccount')}</span>
+                <span className="hidden lg:inline">{t('header.myAccount')}</span>
               </Link>
             ) : (
               <Link
@@ -905,7 +905,7 @@ function CategoriesHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) 
                 className="flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-header-muted hover:text-header-ink"
               >
                 <LogIn className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">{t('header.login')}</span>
+                <span className="hidden lg:inline">{t('header.login')}</span>
               </Link>
             )}
 
