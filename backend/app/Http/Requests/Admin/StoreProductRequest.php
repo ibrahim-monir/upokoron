@@ -89,6 +89,9 @@ class StoreProductRequest extends FormRequest
             'special_price' => ['nullable', 'numeric', 'min:0'],
             'special_starts_at' => ['nullable', 'date'],
             'special_ends_at' => ['nullable', 'date', 'after:special_starts_at'],
+            'cost_price' => ['nullable', 'numeric', 'min:0'],
+            'supply_price' => ['nullable', 'numeric', 'min:0'],
+            'supply_visible' => ['nullable', 'boolean'],
 
             // Variable products: attribute_id => [attribute_value_id, ...]
             'attributes' => ['required_if:type,variable', 'array'],
@@ -105,6 +108,9 @@ class StoreProductRequest extends FormRequest
             'variations.*.special_price' => ['nullable', 'numeric', 'min:0'],
             'variations.*.weight' => ['nullable', 'numeric', 'min:0'],
             'variations.*.is_active' => ['nullable', 'boolean'],
+            'variations.*.cost_price' => ['nullable', 'numeric', 'min:0'],
+            'variations.*.supply_price' => ['nullable', 'numeric', 'min:0'],
+            'variations.*.supply_visible' => ['nullable', 'boolean'],
         ];
     }
 

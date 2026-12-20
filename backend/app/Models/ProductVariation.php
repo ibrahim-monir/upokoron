@@ -25,7 +25,7 @@ class ProductVariation extends Model
 
     protected $fillable = [
         'product_id', 'sku', 'barcode', 'name',
-        'selling_price', 'compare_at_price',
+        'selling_price', 'compare_at_price', 'cost_price', 'supply_price', 'supply_visible',
         'special_price', 'special_starts_at', 'special_ends_at',
         'weight', 'image_id', 'is_default', 'is_active', 'position',
     ];
@@ -35,6 +35,9 @@ class ProductVariation extends Model
         return [
             'selling_price' => 'decimal:2',
             'compare_at_price' => 'decimal:2',
+            'cost_price' => 'decimal:2',
+            'supply_price' => 'decimal:2',
+            'supply_visible' => 'boolean',
             'special_price' => 'decimal:2',
             'special_starts_at' => 'datetime',
             'special_ends_at' => 'datetime',

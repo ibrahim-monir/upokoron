@@ -24,6 +24,7 @@ class SupplyCatalogueSync {
   $syncedIds=[]; $created=0; $updated=0; $categories=[];
   ProductVariation::with(['product.category'])
    ->where('is_active',true)
+   ->where('supply_visible',true)
    ->whereHas('product',fn($p)=>$p->published())
    ->orderBy('id')->chunkById(200,function($variations) use (&$syncedIds,&$created,&$updated,&$categories){
     foreach($variations as $v){
@@ -34,7 +35,7 @@ class SupplyCatalogueSync {
      }
      $sp=SupplyProduct::firstOrNew(['product_variation_id'=>$v->id]);
      $isNew=!$sp->exists;
-     if($isNew) $sp->bulk_price=0;
+     $sp->bulk_price=$v->supply_price ?? 0; // single source: variation supply_price
      $sp->supply_category_id=$catId; $sp->is_active=true; $sp->save();
      $syncedIds[]=$sp->id; $isNew ? $created++ : $updated++;
     }

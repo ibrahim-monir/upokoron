@@ -30,6 +30,11 @@ class ProductVariationResource extends JsonResource
             'special_price' => $this->special_price,
             'special_starts_at' => $this->special_starts_at?->toIso8601String(),
             'special_ends_at' => $this->special_ends_at?->toIso8601String(),
+            // Back-office pricing only: original cost + supply vendor price
+            // must never reach the storefront.
+            'cost_price' => $this->when($request->routeIs('admin.*'), fn () => $this->cost_price),
+            'supply_price' => $this->when($request->routeIs('admin.*'), fn () => $this->supply_price),
+            'supply_visible' => $this->when($request->routeIs('admin.*'), fn () => (bool) ($this->supply_visible ?? true)),
 
             // What a customer actually pays. Resolved server-side; the
             // storefront never computes this itself.

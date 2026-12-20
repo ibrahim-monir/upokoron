@@ -153,6 +153,22 @@ const schema = z
       .optional()
       .or(z.literal('')),
 
+    cost_price: z
+      .union([
+        z.literal(''),
+        z.coerce.number().min(0),
+      ])
+      .optional(),
+
+    supply_price: z
+      .union([
+        z.literal(''),
+        z.coerce.number().min(0),
+      ])
+      .optional(),
+
+    supply_visible: z.boolean().optional(),
+
     /* Inventory */
     is_stock_tracked: z.boolean(),
 
@@ -993,6 +1009,9 @@ export default function ProductFormPage() {
       special_price: '',
       special_starts_at: '',
       special_ends_at: '',
+      cost_price: '',
+      supply_price: '',
+      supply_visible: true,
 
       /* Inventory */
       is_stock_tracked: true,
@@ -1244,6 +1263,15 @@ export default function ProductFormPage() {
           variation?.special_ends_at ??
             product.special_ends_at,
         ),
+
+      cost_price:
+        variation?.cost_price ?? '',
+
+      supply_price:
+        variation?.supply_price ?? '',
+
+      supply_visible:
+        variation?.supply_visible ?? true,
 
       /* Inventory */
 
@@ -2260,7 +2288,7 @@ export default function ProductFormPage() {
 
                 <div className="grid gap-5 md:grid-cols-2">
                   <Field
-                    label="Regular price"
+                    label="Regular Price (Main Website)"
                     type="number"
                     step="0.01"
                     min="0"
@@ -2275,7 +2303,7 @@ export default function ProductFormPage() {
                   />
 
                   <Field
-                    label="Discount Price"
+                    label="Sale Price (Main Website)"
                     type="number"
                     step="0.01"
                     min="0"
@@ -2289,6 +2317,42 @@ export default function ProductFormPage() {
                     )}
                   />
                 </div>
+
+                <div className="grid gap-5 md:grid-cols-2">
+                  <Field
+                    label="Original Product Cost"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    hint="Back-office only. Never shown on the website."
+                    error={errors.cost_price?.message}
+                    {...register('cost_price')}
+                  />
+
+                  <Field
+                    label="Price for Supply Vendor"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    hint="Bulk price vendors see after login. Blank = Call for price."
+                    error={errors.supply_price?.message}
+                    {...register('supply_price')}
+                  />
+                </div>
+
+                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-ink-200 px-4 py-3">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 rounded border-ink-300"
+                    {...register('supply_visible')}
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold">Show in Supply Panel</span>
+                    <span className="block text-xs text-ink-500">Off hole product supply guest/vendor panel-e show hobe na.</span>
+                  </span>
+                </label>
 
                 {/*
                    The offer and the opening stock, side by side under the
