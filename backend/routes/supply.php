@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 Route::domain(config('supply.domain'))->name('supply.')->group(function(){
  Route::get('/',[SupplyVendorController::class,'loginForm'])->name('login');
  Route::post('/login',[SupplyVendorController::class,'login'])->name('login.post');
+ Route::get('/guest',[SupplyVendorController::class,'guest'])->name('guest');
  Route::post('/logout',[SupplyVendorController::class,'logout'])->name('logout');
  Route::get('/manifest.json',[SupplyVendorController::class,'manifest'])->name('manifest');
  Route::get('/sw.js',[SupplyVendorController::class,'serviceWorker'])->name('sw');

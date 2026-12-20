@@ -20,6 +20,12 @@ class SupplyVendorController extends Controller {
   $vendor->last_login_at=now(); $token=Str::random(64); $vendor->remember_token_hash=hash('sha256',$token); $vendor->save();
   return redirect()->route('supply.home')->withCookie(cookie('supply_vendor_remember',$token,60*24*90,'/',null,true,true,false,'lax'));
  }
+ public function guest(Request $r){ $q=trim((string)$r->query('q','')); $cat=$r->query('category');
+  $products=SupplyProduct::with(['variation.product.primaryImage','variation.product.images','variation.inventory','category'])->where('is_active',true)
+   ->when($cat,fn($x)=>$x->where('supply_category_id',$cat))
+   ->when($q!=='',fn($x)=>$x->whereHas('variation',fn($v)=>$v->where('sku','like',"%$q%")->orWhereHas('product',fn($p)=>$p->where('name','like',"%$q%"))))
+   ->orderByDesc('id')->paginate(60)->withQueryString();
+  return view('supply.guest_products',['products'=>$products,'categories'=>SupplyCategory::where('is_active',true)->orderBy('name')->get(),'q'=>$q,'cat'=>$cat]); }
  public function logout(Request $r){ $r->session()->forget(['supply_vendor_id','supply_cart']); return redirect()->route('supply.login')->withCookie(cookie()->forget('supply_vendor_remember')); }
  private function vendor(Request $r): SupplyVendor { return $r->attributes->get('supplyVendor'); }
  public function home(Request $r){
