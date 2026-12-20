@@ -464,6 +464,16 @@ return [
     ],
 
     /*
+    | Supply Sync API: shared stock with the Upokoron Supply System
+    | (wholesale). The token is a dedicated machine credential, separate
+    | from any admin login. Empty means the API is disabled (503) -- the
+    | safe default until the owner deliberately enables sync.
+    */
+    'supply_sync' => [
+        'token' => env('SUPPLY_SYNC_TOKEN', ''),
+    ],
+
+    /*
     | Models excluded from automatic audit logging (high-volume, low-value).
     */
     'audit' => [

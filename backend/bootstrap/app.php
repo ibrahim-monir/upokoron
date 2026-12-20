@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Exceptions\BusinessRuleException;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureAdminAccess;
+use App\Http\Middleware\EnsureSupplySyncToken;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -49,6 +50,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin.access' => EnsureAdminAccess::class,
             'account.active' => EnsureAccountIsActive::class,
+            'supply.sync' => EnsureSupplySyncToken::class,
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
         ]);

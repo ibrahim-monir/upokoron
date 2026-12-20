@@ -22,6 +22,10 @@ class StockReservation extends Model
         'product_variation_id',
         'order_id',
         'cart_token',
+        // Set only for holds placed by an external system (Supply Sync
+        // wholesale orders); retail cart/order holds leave both null.
+        'external_source',
+        'external_reference',
         'quantity',
         'status',
         'expires_at',

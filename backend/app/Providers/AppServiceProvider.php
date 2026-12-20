@@ -103,6 +103,12 @@ class AppServiceProvider extends ServiceProvider
         // twenty a minute, and a script pointed at a supplier would.
         RateLimiter::for('import', fn (Request $request) => Limit::perMinute(20)
             ->by($request->user()?->id ?: $request->ip()));
+
+        // Supply Sync: one trusted machine caller syncing catalogue + shared
+        // stock. Generous enough for hourly sync plus order traffic, tight
+        // enough that a leaked token cannot hammer stock writes.
+        RateLimiter::for('supply-sync', fn (Request $request) => Limit::perMinute(120)
+            ->by($request->ip()));
     }
 
     private function configurePolicies(): void

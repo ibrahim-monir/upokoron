@@ -24,6 +24,10 @@ Route::prefix('v1')->group(function (): void {
     Route::prefix('shop')->name('shop.')->group(base_path('routes/api/shop.php'));
     Route::prefix('admin')->name('admin.')->group(base_path('routes/api/admin.php'));
 
+    // Supply Sync: shared stock with the wholesale Supply System. Its own
+    // token auth, disabled until SUPPLY_SYNC_TOKEN is set. See routes/api/supply.php.
+    Route::prefix('supply')->name('supply.')->group(base_path('routes/api/supply.php'));
+
     /*
     | Webhooks.
     |

@@ -40,6 +40,8 @@ class ReservationService
         ?string $cartToken = null,
         ?int $expiresInMinutes = null,
         bool $indefinite = false,
+        ?string $externalSource = null,
+        ?string $externalReference = null,
     ): StockReservation {
         $quantity = Quantity::of($quantity);
 
@@ -50,7 +52,7 @@ class ReservationService
             );
         }
 
-        return DB::transaction(function () use ($variation, $quantity, $orderId, $cartToken, $expiresInMinutes, $indefinite): StockReservation {
+        return DB::transaction(function () use ($variation, $quantity, $orderId, $cartToken, $expiresInMinutes, $indefinite, $externalSource, $externalReference): StockReservation {
             $inventory = $this->lock($variation);
 
             if ($inventory->available()->lessThan($quantity)) {
@@ -78,6 +80,8 @@ class ReservationService
                 'product_variation_id' => $variation->id,
                 'order_id' => $orderId,
                 'cart_token' => $cartToken,
+                'external_source' => $externalSource,
+                'external_reference' => $externalReference,
                 'quantity' => $quantity->value(),
                 'status' => 'active',
                 'expires_at' => $expiresAt,
@@ -134,6 +138,93 @@ class ReservationService
             if ($inventory !== null) {
                 $this->syncCounter($inventory);
             }
+        });
+    }
+
+    /**
+     * Release some or all of an external system's hold (Supply Sync
+     * wholesale order cancelled or reduced). Returns how much was released;
+     * releasing more than is held simply releases what exists.
+     */
+    public function releaseExternal(
+        string $source,
+        string $reference,
+        ProductVariation $variation,
+        Quantity|string|null $quantity = null,
+    ): Quantity {
+        return $this->reduceExternal($source, $reference, $variation, $quantity, 'released');
+    }
+
+    /**
+     * Mark some of an external hold as fulfilled after the stock has
+     * physically left via InventoryService::issue().
+     */
+    public function consumeExternal(
+        string $source,
+        string $reference,
+        ProductVariation $variation,
+        Quantity|string $quantity,
+    ): Quantity {
+        return $this->reduceExternal($source, $reference, $variation, $quantity, 'consumed');
+    }
+
+    private function reduceExternal(
+        string $source,
+        string $reference,
+        ProductVariation $variation,
+        Quantity|string|null $quantity,
+        string $finalStatus,
+    ): Quantity {
+        $remaining = $quantity !== null ? Quantity::of($quantity) : null;
+
+        if ($remaining !== null && ! $remaining->isPositive()) {
+            throw new BusinessRuleException(
+                'A reservation release must be for more than zero.',
+                'invalid_quantity',
+            );
+        }
+
+        return DB::transaction(function () use ($source, $reference, $variation, $remaining, $finalStatus): Quantity {
+            $inventory = $this->lock($variation);
+
+            $reservations = StockReservation::active()
+                ->where('external_source', $source)
+                ->where('external_reference', $reference)
+                ->where('product_variation_id', $variation->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $reduced = Quantity::of('0');
+
+            foreach ($reservations as $reservation) {
+                if ($remaining !== null && ! $remaining->isPositive()) {
+                    break;
+                }
+
+                $held = $reservation->quantityHeld();
+                $take = $remaining === null || ! $held->greaterThan($remaining) ? $held : $remaining;
+
+                if ($take->equals($held)) {
+                    $reservation->update([
+                        'status' => $finalStatus,
+                        'released_at' => $finalStatus === 'released' ? now() : $reservation->released_at,
+                    ]);
+                } else {
+                    // Partial: shrink the hold, it stays active for the rest.
+                    $reservation->update(['quantity' => $held->minus($take)->value()]);
+                }
+
+                $reduced = $reduced->plus($take);
+
+                if ($remaining !== null) {
+                    $remaining = $remaining->minus($take);
+                }
+            }
+
+            $this->syncCounter($inventory);
+
+            return $reduced;
         });
     }
 
