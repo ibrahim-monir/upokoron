@@ -52,9 +52,9 @@ function FooterLink({ to, children }) {
   )
 }
 
-function FooterColumn({ title, children }) {
+function FooterColumn({ title, children, className }) {
   return (
-    <div>
+    <div className={className}>
       <h3 className="text-sm font-bold uppercase tracking-[0.08em] text-white">
         {title}
       </h3>
@@ -121,9 +121,9 @@ export function Footer({ settings }) {
           {/* -----------------------------------------------------
               Main columns
           ------------------------------------------------------ */}
-          <div className="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.45fr_1fr_1fr_1.25fr] lg:gap-12">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-12 lg:grid-cols-[1.45fr_1fr_1fr_1.25fr] lg:gap-12">
             {/* Brand */}
-            <div>
+            <div className="col-span-2 lg:col-span-1">
               {/* Logo links to the home page itself; wrapping it in another
                   Link would nest an <a> inside an <a>. */}
               <Logo
@@ -207,7 +207,7 @@ export function Footer({ settings }) {
             </FooterColumn>
 
             {/* Contact */}
-            <FooterColumn title={t('footer.contactInformation')}>
+            <FooterColumn title={t('footer.contactInformation')} className="col-span-2 lg:col-span-1">
               <address className="flex flex-col gap-4 text-sm not-italic">
                 {settings?.store_address && (
                   <div className="flex items-start gap-3">
@@ -314,12 +314,12 @@ export function Footer({ settings }) {
           COPYRIGHT BAR
       ========================================================== */}
       <div className="bg-navy-950 text-white">
-        <div className="mx-auto flex max-w-[1400px] flex-col items-start gap-3 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1400px] flex-col items-center gap-3 px-4 py-3 text-center text-xs sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:text-left lg:px-8">
           <p className="font-medium">
             © {new Date().getFullYear()} {storeName}. {t('footer.allRightsReserved')}.
           </p>
 
-          <nav className="flex flex-wrap items-center gap-3 font-medium">
+          <nav className="flex flex-wrap items-center justify-center gap-3 font-medium sm:justify-end">
             <Link
               to="/privacy"
               className="text-white/75 transition-colors hover:text-white"
