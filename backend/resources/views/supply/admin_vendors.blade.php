@@ -9,3 +9,4 @@
 </div>@endforeach{{ $vendors->links() }}
 <div class="card"><h3>Import / Export</h3><a class="btn secondary" href="{{ route('supply.admin.export','vendors') }}">Export vendors CSV</a>
 <form method="post" enctype="multipart/form-data" action="{{ route('supply.admin.import') }}">@csrf<input type="hidden" name="type" value="vendors"><input type="file" name="file" accept=".csv" required><button>Import vendors CSV</button><div class="muted">Columns: shop_name,owner_name,mobile,whatsapp,district,thana,address,pin</div></form></div>@endsection
+<!-- vendor-details-v2 -->
