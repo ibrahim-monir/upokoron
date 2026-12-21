@@ -1,1 +1,2 @@
-@extends('supply.layout')@section('content')<h1>Today's Tasks</h1>@include('supply._tasks',['tasks'=>$tasks])@endsection
+@extends('supply.layout')@section('content')
+@include('supply._back',['href'=>route('supply.admin.dashboard'),'label'=>'Back to Dashboard'])<h1>Today's Tasks</h1>@include('supply._tasks',['tasks'=>$tasks])@endsection

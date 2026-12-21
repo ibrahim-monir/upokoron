@@ -1,4 +1,5 @@
-@extends('supply.layout')@section('content')<h1>Wholesale Products</h1>
+@extends('supply.layout')@section('content')
+@include('supply._back',['href'=>route('supply.admin.dashboard'),'label'=>'Back to Dashboard'])<h1>Wholesale Products</h1>
 <div class="card"><strong>Website catalogue connected.</strong> Active website products sync automatically (shared stock). Bulk price is never auto-set — set it below per product.
 <div style="margin-top:8px"><a class="badge" href="{{ route('supply.admin.products') }}">All products</a> <a class="badge" href="{{ route('supply.admin.products',['filter'=>'price_pending']) }}">Price pending ({{ $pricePending ?? 0 }})</a></div>
 <form method="get" style="margin-top:8px"><input name="q" value="{{ $q }}" placeholder="Search supply product / SKU">@if(($filter??null)==='price_pending')<input type="hidden" name="filter" value="price_pending">@endif<button>Search</button></form></div>

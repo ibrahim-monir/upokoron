@@ -1,4 +1,5 @@
-@extends('supply.layout')@section('content')<h1>Categories</h1>
+@extends('supply.layout')@section('content')
+@include('supply._back',['href'=>route('supply.admin.dashboard'),'label'=>'Back to Dashboard'])<h1>Categories</h1>
 <form method="post" action="{{ route('supply.admin.category.store') }}" class="card">@csrf<input name="name" required placeholder="New category name"><button>Create category</button></form>
 @foreach($categories as $c)<div class="card"><form method="post" action="{{ route('supply.admin.category.update',$c) }}">@csrf<input name="name" value="{{ $c->name }}"> <span class="muted">{{ $c->products_count }} products</span><label><input type="checkbox" name="is_active" value="1" @checked($c->is_active) style="width:auto"> Active</label><button>Save</button></form>
 <form method="post" action="{{ route('supply.admin.category.delete',$c) }}">@csrf<select name="move_to"><option value="">Move products to: none</option>@foreach($categories->where('id','!=',$c->id) as $o)<option value="{{ $o->id }}">{{ $o->name }}</option>@endforeach</select><button style="background:#b00020">Delete category</button></form></div>@endforeach@endsection

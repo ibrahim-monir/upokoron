@@ -1,4 +1,5 @@
 @extends('supply.layout')@section('content')
+@include('supply._back',['href'=>route('supply.admin.dashboard'),'label'=>'Back to Dashboard'])
 <style>
 .v-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px}
 .v-head h1{font-size:22px;line-height:1.15;margin:0;color:#14213d}

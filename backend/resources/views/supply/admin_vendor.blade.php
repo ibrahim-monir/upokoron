@@ -1,4 +1,5 @@
 @extends('supply.layout')@section('content')
+@include('supply._back',['href'=>route('supply.admin.vendors'),'label'=>'Back to Vendors'])
 <style>
 .vd-card{background:#fff;border-radius:16px;padding:14px;margin:0 0 10px;box-shadow:0 1px 4px rgba(15,23,42,.05);border:1px solid #eef2f7;box-sizing:border-box;max-width:100%;overflow:hidden}
 .vd-head{display:flex;gap:11px;align-items:center;min-width:0}

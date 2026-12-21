@@ -1,4 +1,5 @@
-@extends('supply.layout')@section('content')<h1>{{ $vendor?'Edit Vendor':'Add Vendor' }}</h1>
+@extends('supply.layout')@section('content')
+@include('supply._back',['href'=>$vendor?route('supply.admin.vendor',$vendor):route('supply.admin.vendors'),'label'=>$vendor?'Back to Vendor':'Back to Vendors'])<h1>{{ $vendor?'Edit Vendor':'Add Vendor' }}</h1>
 <form method="post" action="{{ $vendor?route('supply.admin.vendor.update',$vendor):route('supply.admin.vendor.store') }}" class="card">@csrf
 <label>Shop name<input name="shop_name" required value="{{ old('shop_name',$vendor->shop_name??'') }}"></label>
 <label>Owner name<input name="owner_name" value="{{ old('owner_name',$vendor->owner_name??'') }}"></label>
