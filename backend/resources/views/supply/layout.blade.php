@@ -19,6 +19,13 @@
 .p-cta{display:flex!important;align-items:center;justify-content:center;height:34px;border-radius:8px!important;padding:0 12px!important;margin:auto 12px 12px!important;font-size:13px;width:calc(100% - 24px);box-sizing:border-box}
 .grid .card.p-card form button[type=submit],.grid .card.p-card form>button:last-child{width:100%;height:34px;border-radius:8px;padding:0 12px;margin:0;font-size:13px}
 .s-right{display:contents}
+</style><style>/* frame-bottom-fix */
+html,body{overflow-x:hidden}
+.phone{overflow:hidden!important;overflow:clip!important;isolation:isolate}
+nav.bottom{margin-top:auto;max-width:100%;overflow:hidden;overflow:clip;border-radius:0 0 32px 32px;padding:8px 4px calc(8px + env(safe-area-inset-bottom));gap:2px}
+nav.bottom a{flex:1 1 0;min-width:0;text-align:center;font-size:12px;line-height:1.25;padding:4px 1px;white-space:normal;overflow-wrap:anywhere}
+nav.bottom form{flex:1 1 0;min-width:0;text-align:center}
+@media(max-width:480px){nav.bottom{border-radius:0}nav.bottom a{font-size:11.5px}}
 </style></head><body><div class="phone">
 <header class="s-header">
 <details><summary aria-label="Menu"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary>
