@@ -500,31 +500,6 @@ function Sidebar({ onNavigate }) {
 
   return (
     <nav className="space-y-3 px-3 py-4">
-      <div className="space-y-1 border-b border-navy-800/70 pb-3">
-        <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-          Quick links
-        </p>
-        {QUICK_LINKS.map((link) => {
-          const Icon = link.icon
-          return (
-            <a
-              key={link.href}
-              href={link.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => { if (link.sso) openSupplyPanel(e); onNavigate?.() }}
-              className="group flex h-10 items-center gap-3 rounded-lg px-3 text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
-            >
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-slate-400 group-hover:text-white">
-                <Icon className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{link.label}</span>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-500 group-hover:text-white" />
-            </a>
-          )
-        })}
-      </div>
-
       {sections.map((section, index) => (
         <NavSection
           key={section.label ?? `primary-${index}`}
