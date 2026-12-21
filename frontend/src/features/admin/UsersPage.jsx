@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Plus, Users } from 'lucide-react'
+import { Eye, Plus, Users, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { get } from '../../lib/api'
 import { useList, useWrite } from './useResource'
@@ -26,6 +26,7 @@ export default function UsersPage() {
   const currentUser = useAuthStore((state) => state.user)
   const [page, setPage] = useState(1)
   const [roleFilter, setRoleFilter] = useState('')
+  const [viewUser, setViewUser] = useState(null)
 
   /*
    * Whether the create form is open lives in the URL, not in state, so
@@ -153,10 +154,8 @@ export default function UsersPage() {
                 <tr key={user.id} className="hover:bg-ink-50">
                   <Td>
                     <div className="flex items-center gap-2.5">
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800">
-                        {initials(user.name)}
-                      </span>
-                      <span className="font-medium text-ink-900">{user.name}</span>
+                      {(user.avatar || user.supply_vendor?.profile_image) ? <img src={user.avatar || user.supply_vendor.profile_image} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800">{initials(user.name)}</span>}
+                      <button type="button" onClick={() => setViewUser(user)} className="text-left font-medium text-ink-900 hover:text-brand-700 hover:underline">{user.name}</button>
                       {user.id === currentUser?.id && <Badge tone="brand">You</Badge>}
                       {user.supply_vendor && <span className="block text-xs text-ink-400">{user.supply_vendor.shop_name}{user.supply_vendor.district ? ` · ${user.supply_vendor.district}` : ''}</span>}
                     </div>
@@ -181,6 +180,7 @@ export default function UsersPage() {
                     </Badge>
                   </Td>
                   <Td className="text-right">
+                    <button type="button" onClick={() => setViewUser(user)} className="mr-3 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"><Eye className="h-4 w-4" />View</button>
                     {can('users.manage') && user.id !== currentUser?.id && (
                       <button
                         type="button"
@@ -203,6 +203,27 @@ export default function UsersPage() {
           <Pagination meta={query.data?.meta} onPage={setPage} />
         </>
       )}
+      {viewUser && (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/50 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="User profile">
+          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
+            <div className="sticky top-0 flex items-center gap-3 border-b border-slate-100 bg-white px-5 py-4">
+              <h2 className="text-base font-extrabold text-slate-900">Profile details</h2>
+              <button type="button" onClick={() => setViewUser(null)} aria-label="Close" className="ml-auto rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="px-5 py-4">
+              <div className="flex items-center gap-3">
+                {(viewUser.avatar || viewUser.supply_vendor?.profile_image) ? <img src={viewUser.avatar || viewUser.supply_vendor.profile_image} alt="" className="h-20 w-20 rounded-2xl object-cover" /> : <span className="grid h-20 w-20 place-items-center rounded-2xl bg-brand-100 text-xl font-bold text-brand-800">{initials(viewUser.name)}</span>}
+                <div><h3 className="text-lg font-extrabold text-slate-900">{viewUser.name}</h3><p className="text-sm text-slate-500">{(viewUser.roles ?? []).join(', ')}</p></div>
+              </div>
+              <dl className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                {[['Email',viewUser.email],['Phone',viewUser.phone],['Status',viewUser.is_active?'Active':'Disabled'],['Last seen',dateTime(viewUser.last_login_at)],['Joined',dateTime(viewUser.created_at)], ...(viewUser.supply_vendor ? [['Shop',viewUser.supply_vendor.shop_name],['Owner',viewUser.supply_vendor.owner_name],['Mobile',viewUser.supply_vendor.mobile],['WhatsApp',viewUser.supply_vendor.whatsapp],['District',viewUser.supply_vendor.district],['Thana / Upazila',viewUser.supply_vendor.thana],['Shop address',viewUser.supply_vendor.address],['Vendor status',viewUser.supply_vendor.status],['Registered',viewUser.supply_vendor.registered_at]] : [])].map(([k,val]) => <div key={k} className="grid grid-cols-[130px_1fr] gap-3 px-4 py-2.5 text-sm"><dt className="font-bold text-slate-500">{k}</dt><dd className="break-words text-slate-800">{val || '—'}</dd></div>)}
+              </dl>
+              {viewUser.supply_vendor?.wa_approval_link && <a href={viewUser.supply_vendor.wa_approval_link} target="_blank" rel="noopener noreferrer" className="mt-4 block rounded-xl bg-emerald-600 px-4 py-3 text-center text-sm font-bold text-white">Send / Resend approval message on WhatsApp</a>}
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   )
 }
