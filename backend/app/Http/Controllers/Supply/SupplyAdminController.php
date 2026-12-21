@@ -15,7 +15,8 @@ use App\Services\SupplyPortal\SupplyVendorUserLink;
 use App\Support\BangladeshAreas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 class SupplyAdminController extends Controller {
@@ -29,19 +30,23 @@ class SupplyAdminController extends Controller {
  public function ssoToken(Request $r){ $user=$r->user();
   if(!$user || !$user->canAccessAdmin()) return response()->json(['message'=>'Admin access required.'],403);
   $token=Str::random(64);
-  Cache::put('supply_admin_sso:'.hash('sha256',$token),$user->id,now()->addSeconds(120));
-  return response()->json(['url'=>'https://'.config('supply.domain').'/admin/sso?token='.$token]);
+  DB::table('supply_admin_sso_tokens')->insert(['user_id'=>$user->id,'token_hash'=>hash('sha256',$token),'expires_at'=>now()->addSeconds(300),'created_at'=>now(),'updated_at'=>now()]);
+  $path=in_array($r->input('path'),['/admin','/admin/vendors'],true)?$r->input('path'):'/admin'; return response()->json(['url'=>'https://'.config('supply.domain').'/admin/sso?token='.$token.'&next='.urlencode($path)]);
  }
  public function ssoLogin(Request $r){ $token=(string)$r->query('token','');
-  $userId=$token!=='' ? Cache::pull('supply_admin_sso:'.hash('sha256',$token)) : null;
-  $user=$userId ? User::find($userId) : null;
-  if(!$user || !$user->canAccessAdmin()) return redirect()->route('supply.admin.login')->withErrors(['identifier'=>'SSO link expired or already used. Please login with password.']);
-  Auth::login($user,true); $r->session()->regenerate(); return redirect()->route('supply.admin.dashboard');
+  $row=$token!=='' ? DB::table('supply_admin_sso_tokens')->where('token_hash',hash('sha256',$token))->whereNull('used_at')->where('expires_at','>',now())->first() : null;
+  if($row) DB::table('supply_admin_sso_tokens')->where('id',$row->id)->whereNull('used_at')->update(['used_at'=>now(),'updated_at'=>now()]);
+  $user=$row ? User::find($row->user_id) : null;
+  if(!$user || !$user->canAccessAdmin()){ Log::warning('Supply admin SSO failed',['has_token'=>$token!=='','found'=>(bool)$row]); return redirect()->route('supply.admin.login')->withErrors(['identifier'=>'SSO link expired or already used. Please login with password.']); }
+  Auth::login($user,true); $r->session()->regenerate(); $next=in_array($r->query('next'),['/admin','/admin/vendors'],true)?$r->query('next'):'/admin'; return redirect('https://'.config('supply.domain').$next);
  }
+ public function pendingVendors(Request $r){ if(!$r->user() || !$r->user()->canAccessAdmin()) return response()->json(['message'=>'Admin access required.'],403);
+  $pending=SupplyVendor::where('status','pending')->latest()->get(['id','shop_name','owner_name','mobile','district','thana','created_at']);
+  return response()->json(['count'=>$pending->count(),'vendors'=>$pending]); }
  public function logout(Request $r){ Auth::logout(); $r->session()->invalidate(); $r->session()->regenerateToken(); return redirect()->route('supply.admin.login'); }
  public function dashboard(){
   $orders=SupplyOrder::with(['vendor','items','payments'])->latest()->limit(20)->get();
-  $stats=['pending'=>SupplyOrder::where('status','pending')->count(),'vendors'=>SupplyVendor::where('is_active',true)->count(),'products'=>SupplyProduct::where('is_active',true)->count(),'exchanges'=>SupplyExchange::whereIn('status',['requested','waiting'])->count(),
+  $stats=['pending'=>SupplyOrder::where('status','pending')->count(),'vendors'=>SupplyVendor::where('is_active',true)->count(),'pendingVendors'=>SupplyVendor::where('status','pending')->count(),'products'=>SupplyProduct::where('is_active',true)->count(),'exchanges'=>SupplyExchange::whereIn('status',['requested','waiting'])->count(),
    'sales'=>(float)SupplyOrder::sum('delivered_total'),'due'=>SupplyOrder::with('payments')->where('delivered_total','>',0)->get()->sum(fn($o)=>$o->due())];
   return view('supply.admin_dashboard',['orders'=>$orders,'stats'=>$stats,'tasks'=>$this->tasks()]);
  }

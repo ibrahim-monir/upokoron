@@ -97,6 +97,12 @@ class SupplyPortalTest extends TestCase {
   $this->call('GET','http://supply.upokoron.com'.$path)->assertRedirect('http://supply.upokoron.com/admin/login');
   $this->assertGuest();
  }
+ public function test_pending_vendors_endpoint_counts_registrations(): void {
+  Permission::findOrCreate('admin.access');
+  $admin=User::factory()->create(['is_active'=>true]); $admin->givePermissionTo('admin.access');
+  SupplyVendor::create(['shop_name'=>'Pending Shop','mobile'=>'01700000099','pin_hash'=>bcrypt('1234'),'status'=>'pending','is_active'=>false]);
+  $this->actingAs($admin,'sanctum')->getJson('/api/v1/admin/supply-pending-vendors')->assertOk()->assertJsonPath('count',1);
+ }
  public function test_admin_sso_rejects_non_admin(): void {
   $user=User::factory()->create(['is_active'=>true]);
   $this->actingAs($user,'sanctum')->postJson('/api/v1/admin/supply-sso')->assertForbidden();

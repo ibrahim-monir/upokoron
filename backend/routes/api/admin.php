@@ -54,6 +54,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.access'])->group(fun
     Route::post('auth/logout', [LoginController::class, 'destroy'])->name('auth.logout');
 
     // One-time SSO handoff into the Supply admin panel (same admin account).
+    Route::get('supply-pending-vendors', [SupplyAdminController::class, 'pendingVendors'])->name('supply.pending-vendors');
     Route::post('supply-sso', [SupplyAdminController::class, 'ssoToken'])->name('supply.sso');
 
     // Users

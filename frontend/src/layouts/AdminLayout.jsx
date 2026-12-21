@@ -44,18 +44,19 @@ import { useAuthStore } from '../stores/authStore'
 import { useToast } from '../components/ui'
 
 
-async function openSupplyPanel(event) {
+async function openSupplyPanel(event, toast, path='/admin') {
   event.preventDefault()
   const tab = window.open('', '_blank')
   try {
-    const data = await post('/admin/supply-sso')
+    const data = await post('/admin/supply-sso', { path })
     const url = data?.url || data?.data?.url
     if (tab && url) { tab.location = url; return }
     if (url) { window.open(url, '_blank', 'noopener'); return }
     throw new Error('no url')
-  } catch {
-    if (tab) tab.location = 'https://supply.upokoron.com/admin'
-    else window.open('https://supply.upokoron.com/admin', '_blank', 'noopener')
+  } catch (e) {
+    toast?.error?.('Supply auto-login failed. Opening Supply login page.')
+    if (tab) tab.location = 'https://supply.upokoron.com/admin/login'
+    else window.open('https://supply.upokoron.com/admin/login', '_blank', 'noopener')
   }
 }
 
@@ -279,6 +280,10 @@ function NavItem({ item, onNavigate, prominent = false, badge = 0, inset = false
  * grow. Skipped entirely for an account that cannot see orders -- polling
  * a 403 every minute helps nobody.
  */
+function usePendingVendorCount() {
+  const query = useQuery({ queryKey: ['admin','supply-pending-vendors'], queryFn: () => get('/admin/supply-pending-vendors'), staleTime: 30_000, refetchInterval: 60_000 })
+  return query.data?.count ?? query.data?.data?.count ?? 0
+}
 function usePendingOrderCount(enabled) {
   const query = useQuery({
     queryKey: ['admin', 'orders', 'pending-count'],
@@ -520,6 +525,8 @@ export function AdminLayout() {
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
+  const toast = useToast()
+  const pendingVendors = usePendingVendorCount()
 
   const closeMobile = () => setMobileOpen(false)
 
@@ -629,11 +636,11 @@ export function AdminLayout() {
                   href={link.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={link.sso ? openSupplyPanel : undefined}
+                  onClick={link.sso ? (e) => openSupplyPanel(e, toast) : undefined}
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 transition hover:border-brand-200 hover:text-brand-600 sm:px-3"
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span className="whitespace-nowrap">{link.label}</span>
+                  <span className="whitespace-nowrap">{link.label}</span>{link.sso && pendingVendors>0 && <span className="rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">{pendingVendors}</span>}
                   <ExternalLink className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
                 </a>
               )
@@ -694,6 +701,12 @@ export function AdminLayout() {
           </div>
         </header>
 
+        {pendingVendors>0 && (
+          <div className="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-xl border-2 border-orange-400 bg-orange-50 px-4 py-3 lg:mx-6">
+            <p className="text-sm font-bold text-orange-900">{pendingVendors} vendor registration pending approval</p>
+            <button type="button" onClick={(e)=>openSupplyPanel(e, toast, '/admin/vendors')} className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-bold text-white">Review &amp; approve</button>
+          </div>
+        )}
         <main className="min-w-0 p-4 lg:p-6">
           <Outlet />
         </main>
