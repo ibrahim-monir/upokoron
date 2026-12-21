@@ -1,14 +1,34 @@
 @extends('supply.layout')@section('content')
 @include('supply._back',['href'=>($isAdmin??false)?route('supply.admin.orders'):route('supply.orders'),'label'=>'Back to Orders'])
-<div class="card"><h1>Invoice / Order #{{ $order->id }}</h1>
+<div class="card"><h1 class="inv-title">Invoice / Order #{{ $order->id }}</h1>
 <p><strong>Upokoron</strong><br><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg> Ibrahim Monir<br><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="3"/></svg> Bason, Gazipur City<br><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.5 2.9.7a2 2 0 0 1 1.6 1.9z"/></svg> <a href="tel:01928835756">01928835756</a><br><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> <a href="https://www.upokoron.com">www.upokoron.com</a></p>
 <p>Vendor: {{ $order->vendor->shop_name }} ({{ $order->vendor->mobile }})<br>Status: <span class="badge">{{ ucwords(str_replace('_',' ',$order->status)) }}</span></p>
 @php($steps=['pending'=>'Order','confirmed'=>'Confirm','packing'=>'Packing','delivered'=>'Delivery'])
-<p>@foreach($steps as $k=>$label)<span class="badge" @if($order->status===$k || ($k==='delivered'&&$order->status==='partially_delivered')) style="background:#0b2a5b;color:#fff" @endif>{{ $label }}</span> → @endforeach</p>
-<table><tr><th>Product</th><th>Price</th><th>Qty</th><th>Delivered</th><th>Remaining</th>@if($isAdmin)<th>Deliver now</th>@endif</tr>
-@foreach($order->items as $i)<tr><td>{{ $i->product_name }}<div class="muted">{{ $i->sku }}</div></td><td>৳{{ number_format($i->unit_price,2) }}</td><td>{{ $i->quantity }}</td><td>{{ $i->delivered_quantity }}</td><td>{{ $i->quantity-$i->delivered_quantity }}</td>
-@if($isAdmin)<td><input form="deliver-form" style="width:80px" type="number" min="0" max="{{ $i->quantity-$i->delivered_quantity }}" name="deliver[{{ $i->id }}]" value="{{ $i->quantity-$i->delivered_quantity }}"></td>@endif</tr>@endforeach</table>
-<p>Order total: <strong>৳{{ number_format($order->total,2) }}</strong><br>Delivered total: <strong>৳{{ number_format($order->delivered_total,2) }}</strong><br>Paid: ৳{{ number_format($order->paid(),2) }}<br>Due: <strong>৳{{ number_format($order->due(),2) }}</strong>@if($order->due_date) (due {{ $order->due_date->format('d M Y') }})@endif<br>Delivery charge: Free</p>
+<div class="inv-steps">@foreach($steps as $k=>$label)<span class="badge" @if($order->status===$k || ($k==='delivered'&&$order->status==='partially_delivered')) style="background:#0b2a5b;color:#fff" @endif>{{ $label }}</span>@if(!$loop->last)<span class="arr">→</span>@endif @endforeach</div>
+<div class="inv-items">
+@foreach($order->items as $i)
+<div class="inv-item">
+<div class="inv-name">{{ $i->product_name }}</div>
+@if($i->sku)<div class="inv-sku">{{ $i->sku }}</div>@endif
+<div class="inv-meta">
+<div><small>Price</small><b>৳{{ number_format($i->unit_price,2) }}</b></div>
+<div><small>Qty</small><b>{{ $i->quantity }}</b></div>
+<div><small>Delivered</small><b>{{ $i->delivered_quantity }}</b></div>
+<div class="remain {{ ($i->quantity-$i->delivered_quantity)<=0 ? 'done' : '' }}"><small>Remaining</small><b>{{ $i->quantity-$i->delivered_quantity }}</b></div>
+</div>
+@if($isAdmin)
+<label class="inv-deliver">Deliver now <input form="deliver-form" type="number" min="0" max="{{ $i->quantity-$i->delivered_quantity }}" name="deliver[{{ $i->id }}]" value="{{ $i->quantity-$i->delivered_quantity }}"></label>
+@endif
+</div>
+@endforeach
+</div>
+<div class="inv-totals">
+<div class="row"><span>Order total</span><b>৳{{ number_format($order->total,2) }}</b></div>
+<div class="row"><span>Delivered total</span><b>৳{{ number_format($order->delivered_total,2) }}</b></div>
+<div class="row"><span>Paid</span><b>৳{{ number_format($order->paid(),2) }}</b></div>
+<div class="row"><span>Delivery charge</span><span class="free">Free</span></div>
+<div class="row due"><span>Due@if($order->due_date) ({{ $order->due_date->format('d M Y') }})@endif</span><b>৳{{ number_format($order->due(),2) }}</b></div>
+</div>
 @if($order->note)<p>Note: {{ $order->note }}</p>@endif</div>
 @if($isAdmin)
 <div class="card"><h3>Actions</h3>

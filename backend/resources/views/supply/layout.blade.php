@@ -34,12 +34,97 @@ main{overflow-x:hidden;overflow-x:clip}
 .s-header{gap:6px;padding:10px}.s-header>details{flex:0 0 auto}.s-header summary{padding:4px}.s-logo{flex:0 1 auto;min-width:0;padding:5px 10px 5px 7px;gap:5px}.s-logo img{height:24px;max-width:118px;object-fit:contain}.s-logo b{font-size:15px}.s-right{gap:6px;flex:0 0 auto}.s-lang{font-size:11px}.s-lang span{padding:3px 6px}.s-user{padding:2px}.s-user img{width:28px;height:28px;flex:0 0 auto}
 .search-card{padding:12px}.searchbar{display:flex;gap:8px;align-items:stretch}.searchbar input{flex:1 1 auto;min-width:0;margin:0}.searchbar button{flex:0 0 auto;margin:0;padding:0 18px}
 .cat-scroll{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;padding:11px 1px 3px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.cat-scroll::-webkit-scrollbar{display:none}.cat-scroll .badge{flex:0 0 auto;display:inline-block;text-decoration:none;color:#334155;background:#eef2f7;border:1px solid #e2e8f0;padding:6px 12px;font-size:12px;font-weight:700;line-height:1.2}.cat-scroll .badge.on{background:linear-gradient(90deg,#ff2e1f,#ff7a00);color:#fff;border-color:transparent}
-.qty-stepper{display:flex;align-items:stretch;gap:6px;margin:6px 0}.qty-stepper button{flex:0 0 38px;margin:0;padding:0;font-size:18px;line-height:1;background:#eef2f7;color:#14213d;border:1px solid #e2e8f0}.qty-stepper input{flex:1 1 auto;min-width:0;margin:0;text-align:center;padding:9px 4px;font-weight:800}</style></head><body><div class="phone">
+.qty-stepper{display:flex;align-items:stretch;gap:6px;margin:6px 0}.qty-stepper button{flex:0 0 38px;margin:0;padding:0;font-size:18px;line-height:1;background:#eef2f7;color:#14213d;border:1px solid #e2e8f0}.qty-stepper input{flex:1 1 auto;min-width:0;margin:0;text-align:center;padding:9px 4px;font-weight:800}</style><style>/* cart-checkout-v1 + invoice-v1: vendor cart/checkout furnish, sticky place order, invoice card rows, timeline wrap */
+.cart-sheet{position:sticky;bottom:72px;z-index:6;background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:14px 14px 12px;margin:16px 0 8px;box-shadow:0 -10px 32px rgba(15,23,42,.16);max-height:calc(100svh - 150px);overflow-y:auto;overscroll-behavior:contain}
+.cart-head{display:flex;align-items:center;gap:8px;margin:0 0 4px}
+.cart-head h3{margin:0;font-size:17px;flex:1}
+.cart-count{background:linear-gradient(90deg,#ff2e1f,#ff7a00);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800}
+.cart-free{background:#e6f7ec;color:#128c4a;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:800;white-space:nowrap}
+.cart-line{display:flex;gap:10px;padding:11px 0;border-bottom:1px solid #eef2f7;align-items:flex-start}
+.cart-line img{width:54px;height:54px;flex:0 0 54px;object-fit:contain;border-radius:10px;background:#f1f5f9;border:1px solid #eef2f7}
+.cart-line .cl-main{flex:1;min-width:0}
+.cart-line .cl-name{font-size:13px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.cart-line .cl-unit{font-size:12px;color:#5b6b85;margin-top:2px}
+.cart-line .cl-sub{font-size:14px;font-weight:800;color:#d81f3e;margin-top:3px}
+.cart-stepper{display:flex;align-items:stretch;gap:5px;flex:0 0 auto}
+.cart-stepper button{flex:0 0 34px;height:38px;margin:0;padding:0;font-size:17px;line-height:1;background:#eef2f7;color:#14213d;border:1px solid #e2e8f2;border-radius:10px}
+.cart-stepper input{width:52px;height:38px;margin:0;padding:6px 2px;text-align:center;font-weight:800;font-size:15px;border-radius:10px;box-sizing:border-box}
+.cart-hint{font-size:11.5px;color:#94a3b8;margin:8px 0 0}
+.cart-update{width:100%;height:42px;border-radius:12px;margin:10px 0 0;font-size:14px;background:#0b2a5b}
+.cart-summary{background:#f8fafc;border:1px solid #eef2f7;border-radius:14px;padding:11px 13px;margin:12px 0 0}
+.cart-summary .row{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:3px 0;color:#334155}
+.cart-summary .row b{color:#14213d;white-space:nowrap}
+.cart-summary .row .free{color:#128c4a;font-weight:800}
+.cart-summary .row.total{border-top:1px dashed #cbd5e1;margin-top:7px;padding-top:9px;font-size:16px;font-weight:800;color:#14213d}
+.cart-summary .row.total b{color:#d81f3e;font-size:18px}
+.cart-note{margin:12px 0 0}
+.cart-note label{display:block;font-size:12.5px;font-weight:700;color:#475569;margin:0 0 5px}
+.cart-note input{margin:0}
+.cart-placebar{position:sticky;bottom:-12px;background:#fff;padding:11px 0 2px;margin-top:4px;box-shadow:0 -8px 18px rgba(255,255,255,.9)}
+.cart-place{width:100%;height:52px;border-radius:14px;margin:0;font-size:16.5px;font-weight:800;box-shadow:0 10px 22px rgba(255,60,20,.30)}
+.cart-place:disabled{opacity:.65}
+.inv-title{font-size:20px;margin:2px 0 10px;overflow-wrap:anywhere}
+.inv-steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 4px}
+.inv-steps .badge{white-space:nowrap}
+.inv-steps .arr{color:#94a3b8;font-size:13px}
+.inv-items{margin:12px 0 0;display:grid;gap:10px}
+.inv-item{border:1px solid #e6edf5;border-radius:14px;padding:11px 12px;background:#fbfdff}
+.inv-item .inv-name{font-size:14px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+.inv-item .inv-sku{font-size:11.5px;color:#64748b;margin-top:2px;overflow-wrap:anywhere}
+.inv-meta{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.inv-meta div{background:#f1f5f9;border-radius:10px;padding:7px 6px;text-align:center;min-width:0}
+.inv-meta small{display:block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#64748b;white-space:nowrap}
+.inv-meta b{display:block;font-size:13.5px;margin-top:2px;overflow-wrap:anywhere}
+.inv-meta .remain{background:#fff3e6}
+.inv-meta .remain b{color:#c2410c}
+.inv-meta .remain.done{background:#e6f7ec}
+.inv-meta .remain.done b{color:#128c4a}
+.inv-deliver{margin-top:10px;display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700;color:#334155}
+.inv-deliver input{width:92px;margin:0;padding:9px;text-align:center;font-weight:800}
+.inv-totals{background:#f8fafc;border:1px solid #eef2f7;border-radius:14px;padding:11px 13px;margin:14px 0 0}
+.inv-totals .row{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:3px 0;color:#334155}
+.inv-totals .row b{color:#14213d;white-space:nowrap}
+.inv-totals .row.due{border-top:1px dashed #cbd5e1;margin-top:7px;padding-top:9px;font-size:15.5px;font-weight:800;color:#14213d}
+.inv-totals .row.due b{color:#d81f3e}
+.inv-totals .free{color:#128c4a;font-weight:800}
+</style>
+</head><body><div class="phone">
 <header class="s-header">
 <details><summary aria-label="Menu"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary>
 <div class="s-menu"><a href="{{ route('supply.guest') }}">Home</a><a href="{{ route('supply.guest') }}#products">Categories</a><a href="https://upokoron.com/products">All Products</a><a href="https://upokoron.com/contact">Contact Us</a>@isset($supplyVendor)<a href="{{ route('supply.orders') }}">My Orders</a>@endisset @isset($supplyAdmin)<a href="{{ route('supply.admin.dashboard') }}">Admin Dashboard</a>@endisset</div></details>
 <a class="s-logo" href="{{ route('supply.guest') }}"><img src="https://upokoron.com/brand/upokoron-logo-transparent.png" alt="Upokoron"><b>Supply</b></a>
-<div class="s-right"><span class="s-lang"><span>বাং</span><span class="on">EN</span></span><details class="s-userwrap"><summary class="s-user" aria-label="Account">@isset($supplyVendor)@if($supplyVendor->profile_image)<img src="{{ $supplyVendor->profile_image }}" alt="">@else<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>@endif@else<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>@endisset</summary><div class="s-usermenu">@isset($supplyAdmin)<b>{{ $supplyAdmin->name }}</b><small>Supply Admin</small><a href="{{ route('supply.admin.dashboard') }}">Admin Dashboard</a><form method="post" action="{{ route('supply.admin.logout') }}">@csrf<button type="submit">Admin logout</button></form>@elseif(isset($supplyVendor))<b>{{ $supplyVendor->owner_name ?: $supplyVendor->shop_name }}</b><small>{{ $supplyVendor->shop_name }}</small><a href="{{ route('supply.account') }}">My Account</a><a href="{{ route('supply.orders') }}">My Orders</a><form method="post" action="{{ route('supply.logout') }}">@csrf<button type="submit">Logout</button></form>@else<b>Welcome</b><small>Vendor account</small><a href="{{ route('supply.login') }}">Vendor Login</a><a href="{{ route('supply.register') }}">Create vendor account</a>@endisset</div></details></div>
+<div class="s-right"><span class="s-lang"><span>বাং</span><span class="on">EN</span></span><details class="s-userwrap">
+<summary class="s-user" aria-label="Account">
+@if(!empty($supplyVendor->profile_image))
+<img src="{{ $supplyVendor->profile_image }}" alt="">
+@else
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+@endif
+</summary>
+<div class="s-usermenu">
+@if(isset($supplyAdmin))
+<b>{{ $supplyAdmin->name }}</b>
+<small>Supply Admin</small>
+<a href="{{ route('supply.admin.dashboard') }}">Admin Dashboard</a>
+<form method="post" action="{{ route('supply.admin.logout') }}">@csrf
+<button type="submit">Admin logout</button>
+</form>
+@elseif(isset($supplyVendor))
+<b>{{ $supplyVendor->owner_name ?: $supplyVendor->shop_name }}</b>
+<small>{{ $supplyVendor->shop_name }}</small>
+<a href="{{ route('supply.account') }}">My Account</a>
+<a href="{{ route('supply.orders') }}">My Orders</a>
+<form method="post" action="{{ route('supply.logout') }}">@csrf
+<button type="submit">Logout</button>
+</form>
+@else
+<b>Welcome</b>
+<small>Vendor account</small>
+<a href="{{ route('supply.login') }}">Vendor Login</a>
+<a href="{{ route('supply.register') }}">Create vendor account</a>
+@endif
+</div>
+</details></div>
 </header>
 <main>@if(session('success'))<div class="success">{{ session('success') }}</div>@endif @if($errors->any())<div class="error">{{ implode(' ', $errors->all()) }}</div>@endif
 @yield('content')</main>
