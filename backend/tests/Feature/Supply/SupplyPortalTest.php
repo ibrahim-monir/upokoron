@@ -6,6 +6,8 @@ use App\Models\SupplyExchange;
 use App\Models\SupplyOrder;
 use App\Models\SupplyProduct;
 use App\Models\SupplyVendor;
+use App\Models\User;
+use Spatie\Permission\Models\Permission;
 use App\Services\Inventory\InventoryService;
 use App\Services\SupplyPortal\SupplyCatalogueSync;
 use App\Services\SupplyPortal\SupplyOrderService;
@@ -80,5 +82,23 @@ class SupplyPortalTest extends TestCase {
   $this->supply->update(['bulk_price'=>0]);
   $this->expectException(\InvalidArgumentException::class);
   app(SupplyOrderService::class)->createOrder($this->vendor,[['supply_product_id'=>$this->supply->id,'quantity'=>1]],'vendor');
+ }
+
+ public function test_admin_sso_one_time_token(): void {
+  Permission::findOrCreate('admin.access');
+  $admin=User::factory()->create(['is_active'=>true]); $admin->givePermissionTo('admin.access');
+  $res=$this->actingAs($admin,'sanctum')->postJson('/api/v1/admin/supply-sso')->assertOk();
+  $url=$res->json('url'); $this->assertStringContainsString('/admin/sso?token=',$url);
+  $path=parse_url($url,PHP_URL_PATH).'?'.parse_url($url,PHP_URL_QUERY);
+  $this->call('GET','http://supply.upokoron.com'.$path)->assertRedirect('http://supply.upokoron.com/admin');
+  $this->assertAuthenticatedAs($admin);
+  // Single-use: second consume falls back to password login.
+  auth()->logout();
+  $this->call('GET','http://supply.upokoron.com'.$path)->assertRedirect('http://supply.upokoron.com/admin/login');
+  $this->assertGuest();
+ }
+ public function test_admin_sso_rejects_non_admin(): void {
+  $user=User::factory()->create(['is_active'=>true]);
+  $this->actingAs($user,'sanctum')->postJson('/api/v1/admin/supply-sso')->assertForbidden();
  }
 }

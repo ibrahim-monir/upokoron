@@ -29,6 +29,7 @@ Route::domain(config('supply.domain'))->name('supply.')->group(function(){
  });
  Route::prefix('admin')->name('admin.')->group(function(){
   Route::get('/login',[SupplyAdminController::class,'loginForm'])->name('login');
+  Route::get('/sso',[SupplyAdminController::class,'ssoLogin'])->name('sso');
   Route::post('/login',[SupplyAdminController::class,'login'])->name('login.post');
   Route::post('/logout',[SupplyAdminController::class,'logout'])->name('logout');
   Route::middleware('supply.admin')->group(function(){

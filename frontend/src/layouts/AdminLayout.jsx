@@ -38,14 +38,30 @@ import {
   X,
   RotateCcw,
 } from 'lucide-react'
-import { get } from '../lib/api'
+import { get, post } from '../lib/api'
 import { cx, initials } from '../lib/format'
 import { useAuthStore } from '../stores/authStore'
 import { useToast } from '../components/ui'
 
+
+async function openSupplyPanel(event) {
+  event.preventDefault()
+  const tab = window.open('', '_blank')
+  try {
+    const data = await post('/admin/supply-sso')
+    const url = data?.url || data?.data?.url
+    if (tab && url) { tab.location = url; return }
+    if (url) { window.open(url, '_blank', 'noopener'); return }
+    throw new Error('no url')
+  } catch {
+    if (tab) tab.location = 'https://supply.upokoron.com/admin'
+    else window.open('https://supply.upokoron.com/admin', '_blank', 'noopener')
+  }
+}
+
 const QUICK_LINKS = [
   { href: 'https://upokoron.com', icon: Globe, label: 'Visit Website' },
-  { href: 'https://supply.upokoron.com/admin', icon: Truck, label: 'Supply Panel' },
+  { href: 'https://supply.upokoron.com/admin', icon: Truck, label: 'Supply Panel', sso: true },
 ]
 
 const SECTIONS = [
@@ -496,7 +512,7 @@ function Sidebar({ onNavigate }) {
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={onNavigate}
+              onClick={(e) => { if (link.sso) openSupplyPanel(e); onNavigate?.() }}
               className="group flex h-10 items-center gap-3 rounded-lg px-3 text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
             >
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-slate-400 group-hover:text-white">
@@ -638,6 +654,7 @@ export function AdminLayout() {
                   href={link.href}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={link.sso ? openSupplyPanel : undefined}
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 transition hover:border-brand-200 hover:text-brand-600 sm:px-3"
                 >
                   <Icon className="h-4 w-4 shrink-0" />

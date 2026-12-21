@@ -15,13 +15,29 @@ use App\Services\SupplyPortal\SupplyVendorUserLink;
 use App\Support\BangladeshAreas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 class SupplyAdminController extends Controller {
  public function loginForm(){ if(Auth::check() && Auth::user()->canAccessAdmin()) return redirect()->route('supply.admin.dashboard'); return view('supply.admin_login'); }
  public function login(Request $r){ $r->validate(['identifier'=>'required|string','password'=>'required|string']);
   $user=User::findByIdentifier(trim($r->identifier));
   if(!$user || !Hash::check($r->password,$user->password) || !$user->canAccessAdmin()) return back()->withErrors(['identifier'=>'Admin login failed. Check email/phone and password.'])->withInput();
   Auth::login($user,true); $r->session()->regenerate(); return redirect()->route('supply.admin.dashboard'); }
+ // SSO handoff from main admin: signed-in admin mints a one-time token
+ // (<=2 min, single-use, stored hashed); supply side consumes it once.
+ public function ssoToken(Request $r){ $user=$r->user();
+  if(!$user || !$user->canAccessAdmin()) return response()->json(['message'=>'Admin access required.'],403);
+  $token=Str::random(64);
+  Cache::put('supply_admin_sso:'.hash('sha256',$token),$user->id,now()->addSeconds(120));
+  return response()->json(['url'=>'https://'.config('supply.domain').'/admin/sso?token='.$token]);
+ }
+ public function ssoLogin(Request $r){ $token=(string)$r->query('token','');
+  $userId=$token!=='' ? Cache::pull('supply_admin_sso:'.hash('sha256',$token)) : null;
+  $user=$userId ? User::find($userId) : null;
+  if(!$user || !$user->canAccessAdmin()) return redirect()->route('supply.admin.login')->withErrors(['identifier'=>'SSO link expired or already used. Please login with password.']);
+  Auth::login($user,true); $r->session()->regenerate(); return redirect()->route('supply.admin.dashboard');
+ }
  public function logout(Request $r){ Auth::logout(); $r->session()->invalidate(); $r->session()->regenerateToken(); return redirect()->route('supply.admin.login'); }
  public function dashboard(){
   $orders=SupplyOrder::with(['vendor','items','payments'])->latest()->limit(20)->get();

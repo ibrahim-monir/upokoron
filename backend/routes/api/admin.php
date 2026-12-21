@@ -36,6 +36,7 @@ use App\Http\Controllers\Api\V1\Admin\SitemapController;
 use App\Http\Controllers\Api\V1\Admin\UnitController;
 use App\Http\Controllers\Api\V1\Admin\UserController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
+use App\Http\Controllers\Supply\SupplyAdminController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -51,6 +52,9 @@ Route::post('auth/login', [LoginController::class, 'storeAdmin'])
 Route::middleware(['auth:sanctum', 'account.active', 'admin.access'])->group(function (): void {
 
     Route::post('auth/logout', [LoginController::class, 'destroy'])->name('auth.logout');
+
+    // One-time SSO handoff into the Supply admin panel (same admin account).
+    Route::post('supply-sso', [SupplyAdminController::class, 'ssoToken'])->name('supply.sso');
 
     // Users
     Route::apiResource('users', UserController::class);
