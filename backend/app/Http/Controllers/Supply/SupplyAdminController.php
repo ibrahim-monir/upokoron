@@ -103,12 +103,12 @@ class SupplyAdminController extends Controller {
   return redirect()->route('supply.admin.vendor',$vendor)->with('success',$pinWa?'Vendor updated. New PIN set — share it personally, then send the WhatsApp notice below.':'Vendor updated.')->with('pin_wa_link',$pinWa); }
  // Products & categories
  public function products(Request $r){ app(SupplyCatalogueSync::class)->syncIfStale(); $q=trim((string)$r->query('q','')); $filter=$r->query('filter');
-  $supply=SupplyProduct::with(['variation.product.primaryImage','variation.inventory','category'])
+  $supply=SupplyProduct::with(['variation.product.primaryImage','variation.product.images','variation.inventory','category'])
    ->when($filter==='price_pending',fn($x)=>$x->where('bulk_price','<=',0)->where('is_active',true))
    ->when($q,fn($x)=>$x->whereHas('variation',fn($v)=>$v->where('sku','like',"%$q%")->orWhereHas('product',fn($pr)=>$pr->where('name','like',"%$q%"))))
-   ->orderByRaw('CASE WHEN bulk_price<=0 THEN 0 ELSE 1 END')->orderByDesc('id')->get();
+   ->orderByRaw('CASE WHEN bulk_price<=0 THEN 0 ELSE 1 END')->orderByDesc('id')->paginate(50)->withQueryString();
   $pricePending=SupplyProduct::where('is_active',true)->where('bulk_price','<=',0)->count();
-  $variations=ProductVariation::with(['product.category','inventory'])->where('is_active',true)->when($q,fn($x)=>$x->where('sku','like',"%$q%")->orWhereHas('product',fn($p)=>$p->where('name','like',"%$q%")))->orderByDesc('id')->limit(100)->get();
+  $variations=ProductVariation::with(['product.category','inventory'])->where('is_active',true)->when($q,fn($x)=>$x->where('sku','like',"%$q%")->orWhereHas('product',fn($p)=>$p->where('name','like',"%$q%")))->orderByDesc('id')->limit(50)->get();
   return view('supply.admin_products',['supply'=>$supply,'variations'=>$variations,'categories'=>SupplyCategory::orderBy('name')->get(),'q'=>$q,'filter'=>$filter,'pricePending'=>$pricePending]); }
  public function productStore(Request $r){ $r->validate(['product_variation_id'=>'required|exists:product_variations,id','bulk_price'=>'required|numeric|min:0','supply_category_id'=>'nullable|exists:supply_categories,id']);
   SupplyProduct::updateOrCreate(['product_variation_id'=>$r->product_variation_id],['bulk_price'=>$r->bulk_price,'supply_category_id'=>$r->supply_category_id,'is_active'=>true]); ProductVariation::where('id',$r->product_variation_id)->update(['supply_price'=>$r->bulk_price>0?$r->bulk_price:null,'supply_visible'=>true]);

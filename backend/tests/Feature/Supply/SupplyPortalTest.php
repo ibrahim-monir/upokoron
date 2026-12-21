@@ -123,4 +123,9 @@ class SupplyPortalTest extends TestCase {
   $user=User::factory()->create(['is_active'=>true]);
   $this->actingAs($user,'sanctum')->postJson('/api/v1/admin/supply-sso')->assertForbidden();
  }
+ public function test_admin_products_page_loads_paginated(): void {
+  Permission::findOrCreate('admin.access');
+  $admin=User::factory()->create(['is_active'=>true]); $admin->givePermissionTo('admin.access');
+  $this->actingAs($admin)->call('GET','http://supply.upokoron.com/admin/products')->assertOk()->assertSee('Wholesale Products');
+ }
 }
