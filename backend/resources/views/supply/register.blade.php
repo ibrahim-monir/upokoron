@@ -6,8 +6,7 @@
 <label>Owner name<input name="owner_name" value="{{ old('owner_name') }}"></label>
 <label>Mobile number<input name="mobile" inputmode="tel" required value="{{ old('mobile') }}" placeholder="01XXXXXXXXX"></label>
 <label>WhatsApp number<input name="whatsapp" inputmode="tel" value="{{ old('whatsapp') }}" placeholder="01XXXXXXXXX"></label>
-<label>District<select name="district"><option value="">Select district</option>@foreach($districts as $d)<option value="{{ $d }}" @selected(old('district')===$d)>{{ $d }}</option>@endforeach</select></label>
-<label>Thana / Upazila<input name="thana" value="{{ old('thana') }}"></label>
+@include('supply._district_thana',['districtValue'=>old('district'),'thanaValue'=>old('thana')])
 <label>Shop address<textarea name="address">{{ old('address') }}</textarea></label>
 <label>Profile image (optional)<input type="file" name="profile_image" accept="image/*"></label>
 <label>Set PIN<input name="pin" type="password" inputmode="numeric" required minlength="4" placeholder="Minimum 4 digits"></label>

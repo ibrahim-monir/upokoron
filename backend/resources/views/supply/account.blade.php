@@ -11,6 +11,7 @@
 <label>Shop name<input name="shop_name" required value="{{ $vendor->shop_name }}"></label>
 <label>Owner name<input name="owner_name" value="{{ $vendor->owner_name }}"></label>
 <label>WhatsApp number<input name="whatsapp" inputmode="tel" value="{{ $vendor->whatsapp }}"></label>
+@include('supply._district_thana',['districtValue'=>old('district',$vendor->district),'thanaValue'=>old('thana',$vendor->thana)])
 <label>Shop address<textarea name="address">{{ $vendor->address }}</textarea></label>
 <label>Profile image<input type="file" name="profile_image" accept="image/*"></label>
 <button style="width:100%">Save profile</button>

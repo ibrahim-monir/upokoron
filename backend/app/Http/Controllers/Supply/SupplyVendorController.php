@@ -42,10 +42,10 @@ class SupplyVendorController extends Controller {
   if($vendor) $vendor->forceFill(['pin_reset_requested_at'=>now()])->save();
   return back()->with('success','PIN reset request sent. We will contact you on WhatsApp to set a new PIN.');
  }
- public function account(Request $r){ return view('supply.account',['vendor'=>$this->vendor($r)]); }
+ public function account(Request $r){ return view('supply.account',['vendor'=>$this->vendor($r),'districts'=>BangladeshAreas::districts(),'thanas'=>BangladeshAreas::thanas()]); }
  public function accountProfile(Request $r){ $vendor=$this->vendor($r);
-  $r->validate(['shop_name'=>'required|string|max:255','owner_name'=>'nullable|string|max:255','whatsapp'=>'nullable|string|max:30','address'=>'nullable|string|max:500','profile_image'=>'nullable|image|max:4096']);
-  $data=$r->only(['shop_name','owner_name','address']); $data['whatsapp']=$r->whatsapp?preg_replace('/\D/','',$r->whatsapp):$vendor->mobile;
+  $r->validate(['shop_name'=>'required|string|max:255','owner_name'=>'nullable|string|max:255','whatsapp'=>'nullable|string|max:30','district'=>'nullable|string|max:100','thana'=>'nullable|string|max:100','address'=>'nullable|string|max:500','profile_image'=>'nullable|image|max:4096']);
+  $data=$r->only(['shop_name','owner_name','district','thana','address']); $data['whatsapp']=$r->whatsapp?preg_replace('/\D/','',$r->whatsapp):$vendor->mobile;
   if($r->hasFile('profile_image')) $data['profile_image']='https://upokoron.com/uploads/'.$r->file('profile_image')->store('supply-vendors','uploads');
   $vendor->update($data); return back()->with('success','Profile updated.'); }
  public function accountPin(Request $r){ $vendor=$this->vendor($r);
