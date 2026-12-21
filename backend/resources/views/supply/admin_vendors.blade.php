@@ -70,4 +70,4 @@
 @endforelse
 {{ $vendors->links() }}
 @endsection
-<!-- vendors-ui-v2 -->
+<!-- vendors-ui-v2 redeploy -->
