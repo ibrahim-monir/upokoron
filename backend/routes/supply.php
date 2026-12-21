@@ -43,6 +43,7 @@ Route::domain(config('supply.domain'))->name('supply.')->group(function(){
    Route::post('/vendors/{vendor}',[SupplyAdminController::class,'vendorUpdate'])->name('vendor.update');
    Route::post('/vendors/{vendor}/approve',[SupplyAdminController::class,'vendorApprove'])->name('vendor.approve');
    Route::post('/vendors/{vendor}/reject',[SupplyAdminController::class,'vendorReject'])->name('vendor.reject');
+   Route::post('/vendors/{vendor}/set-pin',[SupplyAdminController::class,'vendorSetPin'])->name('vendor.set-pin');
    Route::get('/products',[SupplyAdminController::class,'products'])->name('products');
    Route::post('/products',[SupplyAdminController::class,'productStore'])->name('product.store');
    Route::post('/products/{product}',[SupplyAdminController::class,'productUpdate'])->name('product.update');

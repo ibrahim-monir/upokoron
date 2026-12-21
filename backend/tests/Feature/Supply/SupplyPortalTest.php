@@ -106,6 +106,19 @@ class SupplyPortalTest extends TestCase {
   $this->actingAs($admin,'sanctum')->postJson('/api/v1/admin/supply-vendors/'.$pending->id.'/approve')->assertOk()->assertJsonPath('vendor.status','approved');
   $this->assertSame('approved',$pending->fresh()->status); $this->assertTrue($pending->fresh()->is_active);
  }
+ public function test_forgot_pin_admin_sets_new_pin_manually(): void {
+  Permission::findOrCreate('admin.access');
+  $admin=User::factory()->create(['is_active'=>true]); $admin->givePermissionTo('admin.access');
+  $this->vendor->forceFill(['owner_name'=>'Test Owner','status'=>'approved','is_active'=>true])->save();
+  $this->call('POST','http://supply.upokoron.com/forgot-pin',['mobile'=>'01700000001'])->assertSessionHas('success');
+  $this->assertNotNull($this->vendor->fresh()->pin_reset_requested_at);
+  $this->actingAs($admin,'sanctum')->getJson('/api/v1/admin/supply-pending-vendors')->assertOk()->assertJsonPath('pin_reset_count',1)->assertJsonPath('pin_reset_vendors.0.id',$this->vendor->id);
+  $res=$this->actingAs($admin,'sanctum')->postJson('/api/v1/admin/supply-vendors/'.$this->vendor->id.'/set-pin',['pin'=>'5678'])->assertOk()->assertJsonPath('vendor.pin_reset_requested_at',null);
+  $this->assertStringNotContainsString('5678',urldecode($res->json('wa_link')));
+  $this->assertNull($this->vendor->fresh()->pin_reset_requested_at);
+  auth()->logout();
+  $this->call('POST','http://supply.upokoron.com/login',['mobile'=>'01700000001','pin'=>'5678'])->assertRedirect('http://supply.upokoron.com/home');
+ }
  public function test_admin_sso_rejects_non_admin(): void {
   $user=User::factory()->create(['is_active'=>true]);
   $this->actingAs($user,'sanctum')->postJson('/api/v1/admin/supply-sso')->assertForbidden();

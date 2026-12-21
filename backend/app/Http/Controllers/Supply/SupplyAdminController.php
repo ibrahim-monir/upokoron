@@ -43,7 +43,8 @@ class SupplyAdminController extends Controller {
  public function pendingVendors(Request $r){ if(!$r->user() || !$r->user()->canAccessAdmin()) return response()->json(['message'=>'Admin access required.'],403);
   $pending=SupplyVendor::with(['orders.payments'])->where('status','pending')->latest()->get()->map(fn($v)=>$this->vendorPayload($v));
   $approved=SupplyVendor::with(['orders.payments'])->where('status','approved')->latest('updated_at')->limit(50)->get()->map(fn($v)=>$this->vendorPayload($v));
-  return response()->json(['count'=>$pending->count(),'vendors'=>$pending,'approved'=>$approved]); }
+  $pinResets=SupplyVendor::with(['orders.payments'])->whereNotNull('pin_reset_requested_at')->latest('pin_reset_requested_at')->get()->map(fn($v)=>$this->vendorPayload($v));
+  return response()->json(['count'=>$pending->count(),'vendors'=>$pending,'approved'=>$approved,'pin_reset_count'=>$pinResets->count(),'pin_reset_vendors'=>$pinResets,'total_count'=>$pending->count()+$pinResets->count()]); }
  private function vendorPayload(SupplyVendor $v): array { $orders=$v->relationLoaded('orders')?$v->orders:$v->orders()->with('payments')->get();
   return ['id'=>$v->id,'shop_name'=>$v->shop_name,'owner_name'=>$v->owner_name,'mobile'=>$v->mobile,'whatsapp'=>$v->whatsapp,'district'=>$v->district,'thana'=>$v->thana,'address'=>$v->address,'profile_image'=>$v->profile_image,'status'=>$v->status??'approved','is_active'=>(bool)$v->is_active,'registered_at'=>optional($v->created_at)->toDateTimeString(),'last_login_at'=>optional($v->last_login_at)->toDateTimeString(),'pin_reset_requested_at'=>optional($v->pin_reset_requested_at)->toDateTimeString(),'orders_count'=>$orders->count(),'total_sales'=>(float)$orders->sum('delivered_total'),'total_due'=>(float)$orders->sum(fn($o)=>$o->due()),'wa_approval_link'=>($v->status??'approved')==='approved'?$this->approvalWaLink($v):null]; }
  private function approvalWaLink(SupplyVendor $vendor): string { $num=$vendor->whatsapp?:$vendor->mobile; if(str_starts_with($num,'0')) $num='88'.$num;
@@ -54,10 +55,20 @@ class SupplyAdminController extends Controller {
   $wa=$this->approveVendor($vendor); return response()->json(['message'=>'Vendor approved.','vendor'=>$this->vendorPayload($vendor->fresh()),'wa_link'=>$wa]); }
  public function vendorRejectApi(Request $r, SupplyVendor $vendor){ if(!$r->user() || !$r->user()->canAccessAdmin()) return response()->json(['message'=>'Admin access required.'],403);
   $vendor->forceFill(['status'=>'rejected','is_active'=>false])->save(); return response()->json(['message'=>'Vendor registration rejected.','vendor'=>$this->vendorPayload($vendor->fresh())]); }
+ private function pinNotifyWaLink(SupplyVendor $vendor): string { $num=$vendor->whatsapp?:$vendor->mobile; if(str_starts_with($num,'0')) $num='88'.$num;
+  $greet=$vendor->owner_name?trim($vendor->owner_name).' bhai':$vendor->shop_name;
+  return 'https://wa.me/'.$num.'?text='.urlencode("Assalamu Alaikum {$greet}, your new PIN for {$vendor->shop_name} Upokoron Supply account has been set. We will share the PIN with you personally. Login here: https://supply.upokoron.com with your mobile number and new PIN."); }
+ private function setVendorPin(SupplyVendor $vendor, string $pin): string { $vendor->forceFill(['pin_hash'=>Hash::make($pin),'pin_reset_requested_at'=>null,'remember_token_hash'=>null])->save(); return $this->pinNotifyWaLink($vendor); }
+ public function vendorSetPinApi(Request $r, SupplyVendor $vendor){ if(!$r->user() || !$r->user()->canAccessAdmin()) return response()->json(['message'=>'Admin access required.'],403);
+  $r->validate(['pin'=>'required|string|min:4|max:32']);
+  $wa=$this->setVendorPin($vendor,$r->pin); return response()->json(['message'=>'New PIN set. Share it with the vendor personally.','vendor'=>$this->vendorPayload($vendor->fresh()),'wa_link'=>$wa]); }
+ public function vendorSetPin(Request $r, SupplyVendor $vendor){ $r->validate(['pin'=>'required|string|min:4|max:32']);
+  $wa=$this->setVendorPin($vendor,$r->pin);
+  return redirect()->route('supply.admin.vendor',$vendor)->with('success','New PIN set. Share it with the vendor personally, then send the WhatsApp notice below.')->with('pin_wa_link',$wa); }
  public function logout(Request $r){ Auth::logout(); $r->session()->invalidate(); $r->session()->regenerateToken(); return redirect()->route('supply.admin.login'); }
  public function dashboard(){
   $orders=SupplyOrder::with(['vendor','items','payments'])->latest()->limit(20)->get();
-  $stats=['pending'=>SupplyOrder::where('status','pending')->count(),'vendors'=>SupplyVendor::where('is_active',true)->count(),'pendingVendors'=>SupplyVendor::where('status','pending')->count(),'products'=>SupplyProduct::where('is_active',true)->count(),'exchanges'=>SupplyExchange::whereIn('status',['requested','waiting'])->count(),
+  $stats=['pending'=>SupplyOrder::where('status','pending')->count(),'vendors'=>SupplyVendor::where('is_active',true)->count(),'pendingVendors'=>SupplyVendor::where('status','pending')->count(),'pinResets'=>SupplyVendor::whereNotNull('pin_reset_requested_at')->count(),'products'=>SupplyProduct::where('is_active',true)->count(),'exchanges'=>SupplyExchange::whereIn('status',['requested','waiting'])->count(),
    'sales'=>(float)SupplyOrder::sum('delivered_total'),'due'=>SupplyOrder::with('payments')->where('delivered_total','>',0)->get()->sum(fn($o)=>$o->due())];
   return view('supply.admin_dashboard',['orders'=>$orders,'stats'=>$stats,'tasks'=>$this->tasks()]);
  }
@@ -85,8 +96,11 @@ class SupplyAdminController extends Controller {
    $num=$vendor->whatsapp?:$vendor->mobile; if(str_starts_with($num,'0')) $num='88'.$num; $wa='https://wa.me/'.$num.'?text='.urlencode($msg); }
   return view('supply.admin_vendor',['vendor'=>$vendor,'waLink'=>$wa,'approvalWaLink'=>($vendor->status??'approved')==='approved'?$this->approvalWaLink($vendor):null,'products'=>SupplyProduct::with(['variation.product','variation.inventory'])->where('is_active',true)->orderByDesc('id')->get()]); }
  public function vendorUpdate(Request $r, SupplyVendor $vendor){ $data=$this->vendorData($r,$vendor); $data['mobile']=preg_replace('/\D/','',$data['mobile']); $data['whatsapp']=$data['whatsapp']?preg_replace('/\D/','',$data['whatsapp']):$data['mobile'];
-  if($r->filled('pin')){ $data['pin_hash']=Hash::make($r->pin); session(['supply_welcome_pin_'.$vendor->id=>$r->pin]); }
-  $data['is_active']=$r->boolean('is_active',true); $vendor->update($data); app(SupplyVendorUserLink::class)->link($vendor); return redirect()->route('supply.admin.vendor',$vendor)->with('success','Vendor updated.'); }
+  $pinWa=null;
+  if($r->filled('pin')){ $data['pin_hash']=Hash::make($r->pin); $data['pin_reset_requested_at']=null; $data['remember_token_hash']=null; }
+  $data['is_active']=$r->boolean('is_active',true); $vendor->update($data); app(SupplyVendorUserLink::class)->link($vendor);
+  if($r->filled('pin')) $pinWa=$this->pinNotifyWaLink($vendor->fresh());
+  return redirect()->route('supply.admin.vendor',$vendor)->with('success',$pinWa?'Vendor updated. New PIN set — share it personally, then send the WhatsApp notice below.':'Vendor updated.')->with('pin_wa_link',$pinWa); }
  // Products & categories
  public function products(Request $r){ app(SupplyCatalogueSync::class)->syncIfStale(); $q=trim((string)$r->query('q','')); $filter=$r->query('filter');
   $supply=SupplyProduct::with(['variation.product.primaryImage','variation.inventory','category'])

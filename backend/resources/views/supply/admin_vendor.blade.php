@@ -13,6 +13,10 @@
 </table>
 @if(($vendor->status??'approved')==='pending')<form method="post" action="{{ route('supply.admin.vendor.approve',$vendor) }}" style="display:inline">@csrf<button class="green">Approve vendor</button></form>
 <form method="post" action="{{ route('supply.admin.vendor.reject',$vendor) }}" style="display:inline" onsubmit="return confirm('Reject this registration?')">@csrf<button class="secondary">Reject</button></form>@endif
+@if(session('pin_wa_link'))<a class="btn green" target="_blank" rel="noopener" href="{{ session('pin_wa_link') }}">Send WhatsApp notice (PIN not included)</a>@endif
+<div class="card" style="border:2px solid {{ $vendor->pin_reset_requested_at ? '#dc2626' : '#e2e8f0' }}"><h3>Set new PIN manually</h3>
+@if($vendor->pin_reset_requested_at)<p class="muted"><strong>PIN reset requested</strong> {{ $vendor->pin_reset_requested_at->format('d M Y, h:i A') }}. Set a new PIN below, then share it with the vendor personally. The PIN is never sent automatically.</p>@else<p class="muted">Set a new PIN for this vendor. Share it personally — it is never sent automatically.</p>@endif
+<form method="post" action="{{ route('supply.admin.vendor.set-pin',$vendor) }}">@csrf<label>New PIN<input name="pin" type="password" inputmode="numeric" required minlength="4" maxlength="32" placeholder="Minimum 4 digits" autocomplete="new-password"></label><button>Set new PIN</button></form></div>
 @if($approvalWaLink ?? null)<a class="btn green" target="_blank" rel="noopener" href="{{ $approvalWaLink }}">Send / Resend approval message on WhatsApp</a>@endif
 <a class="btn secondary" href="{{ route('supply.admin.vendor.edit',$vendor) }}">Edit vendor / reset PIN</a>
 @if($waLink)<a class="btn green" target="_blank" href="{{ $waLink }}">Send WhatsApp welcome (login + PIN)</a>@else<p class="muted">To resend login details, edit vendor and set a new PIN, then send WhatsApp welcome.</p>@endif</div>

@@ -57,6 +57,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.access'])->group(fun
     Route::get('supply-pending-vendors', [SupplyAdminController::class, 'pendingVendors'])->name('supply.pending-vendors');
     Route::post('supply-vendors/{vendor}/approve', [SupplyAdminController::class, 'vendorApproveApi'])->name('supply.vendor.approve');
     Route::post('supply-vendors/{vendor}/reject', [SupplyAdminController::class, 'vendorRejectApi'])->name('supply.vendor.reject');
+    Route::post('supply-vendors/{vendor}/set-pin', [SupplyAdminController::class, 'vendorSetPinApi'])->name('supply.vendor.set-pin');
     Route::post('supply-sso', [SupplyAdminController::class, 'ssoToken'])->name('supply.sso');
 
     // Users
