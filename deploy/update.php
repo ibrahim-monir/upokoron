@@ -194,9 +194,33 @@ function pending_migrations(): array
     }
 }
 
+/**
+ * Remove leftover deploy bundles from the home directory.
+ *
+ * The deploy workflow uploads deploy.zip to ~/ and deletes it after
+ * extraction -- but if extraction or cleanup ever fails, the leftover
+ * makes every later upload fail with "already exists", blocking all
+ * deploys. Cleaning here, on any authorised request (the workflow's
+ * verify step included), means a leftover can block at most one run.
+ */
+function cleanup_deploy_bundles(): array
+{
+    $home = dirname($GLOBALS['app_root']);
+    $removed = [];
+
+    foreach (array_merge(glob($home.'/deploy.zip') ?: [], glob($home.'/deploy-*.zip') ?: []) as $file) {
+        if (is_file($file) && @unlink($file)) {
+            $removed[] = basename($file);
+        }
+    }
+
+    return ['ok' => true, 'detail' => $removed ? 'removed '.implode(', ', $removed) : 'none left behind'];
+}
+
 $report = [];
 
 if ($authorised) {
+    $report['Deploy bundles'] = cleanup_deploy_bundles();
     try {
         DB::connection()->getPdo();
         $report['Database'] = ['ok' => true, 'detail' => 'connected to '.DB::connection()->getDatabaseName()];
