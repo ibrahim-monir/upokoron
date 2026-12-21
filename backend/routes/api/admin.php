@@ -55,6 +55,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.access'])->group(fun
 
     // One-time SSO handoff into the Supply admin panel (same admin account).
     Route::get('supply-pending-vendors', [SupplyAdminController::class, 'pendingVendors'])->name('supply.pending-vendors');
+    Route::post('supply-vendors/{vendor}/approve', [SupplyAdminController::class, 'vendorApproveApi'])->name('supply.vendor.approve');
+    Route::post('supply-vendors/{vendor}/reject', [SupplyAdminController::class, 'vendorRejectApi'])->name('supply.vendor.reject');
     Route::post('supply-sso', [SupplyAdminController::class, 'ssoToken'])->name('supply.sso');
 
     // Users

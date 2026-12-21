@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   BarChart3,
   Bell,
@@ -281,9 +281,60 @@ function NavItem({ item, onNavigate, prominent = false, badge = 0, inset = false
  * grow. Skipped entirely for an account that cannot see orders -- polling
  * a 403 every minute helps nobody.
  */
-function usePendingVendorCount() {
+function usePendingVendors() {
   const query = useQuery({ queryKey: ['admin','supply-pending-vendors'], queryFn: () => get('/admin/supply-pending-vendors'), staleTime: 30_000, refetchInterval: 60_000 })
-  return query.data?.count ?? query.data?.data?.count ?? 0
+  const data = query.data?.data ?? query.data ?? {}
+  return { count: data.count ?? 0, vendors: data.vendors ?? [], refetch: query.refetch }
+}
+function VendorApprovalModal({ vendors, onClose, toast }) {
+  const queryClient = useQueryClient()
+  const [selected, setSelected] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [waLink, setWaLink] = useState('')
+  const act = async (vendor, action) => {
+    if (action === 'reject' && !window.confirm('Reject this vendor registration?')) return
+    setBusy(true)
+    try {
+      const res = await post(`/admin/supply-vendors/${vendor.id}/${action}`)
+      const data = res?.data ?? res ?? {}
+      toast?.success?.(data.message || (action === 'approve' ? 'Vendor approved.' : 'Vendor rejected.'))
+      if (data.wa_link) setWaLink(data.wa_link)
+      setSelected(null)
+      await queryClient.invalidateQueries({ queryKey: ['admin','supply-pending-vendors'] })
+    } catch (e) { toast?.error?.('Action failed. Please try again.') } finally { setBusy(false) }
+  }
+  const rows = selected ? [['Shop',selected.shop_name],['Owner',selected.owner_name],['Mobile',selected.mobile],['WhatsApp',selected.whatsapp],['District',selected.district],['Thana / Upazila',selected.thana],['Shop address',selected.address],['Status',selected.status],['Registered',selected.registered_at],['Orders',selected.orders_count],['Delivered sales','\u09F3'+Number(selected.total_sales||0).toFixed(2)],['Total due','\u09F3'+Number(selected.total_due||0).toFixed(2)]] : []
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Pending vendor approvals">
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
+        <div className="sticky top-0 flex items-center gap-3 border-b border-slate-100 bg-white px-5 py-4">
+          <h2 className="text-base font-extrabold text-slate-900">Pending vendor approvals ({vendors.length})</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="ml-auto rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="px-5 py-4">
+          {waLink && <a href={waLink} target="_blank" rel="noopener noreferrer" className="mb-4 block rounded-xl bg-emerald-600 px-4 py-3 text-center text-sm font-bold text-white">Send approval message on WhatsApp</a>}
+          {!selected && (vendors.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No pending vendor registrations.</p> : vendors.map((v) => (
+            <button key={v.id} type="button" onClick={() => setSelected(v)} className="mb-3 flex w-full items-center gap-3 rounded-xl border border-slate-200 p-3 text-left hover:border-orange-300 hover:bg-orange-50">
+              {v.profile_image ? <img src={v.profile_image} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-orange-100 font-black text-orange-700">{initials(v.shop_name || '')}</span>}
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold text-slate-900">{v.shop_name}</span><span className="block truncate text-xs text-slate-500">{v.owner_name} · {v.mobile} · {v.thana}, {v.district}</span><span className="block text-[11px] text-slate-400">Registered {v.registered_at}</span></span>
+              <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-800">Pending</span>
+            </button>
+          )))}
+          {selected && (<>
+            <button type="button" onClick={() => setSelected(null)} className="mb-3 text-xs font-bold text-orange-700">← Back to pending list</button>
+            <div className="flex items-center gap-3">{selected.profile_image && <img src={selected.profile_image} alt="" className="h-16 w-16 rounded-2xl object-cover" />}<h3 className="text-lg font-extrabold text-slate-900">{selected.shop_name}</h3></div>
+            <dl className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200">
+              {rows.map(([k,val]) => <div key={k} className="grid grid-cols-[130px_1fr] gap-3 px-4 py-2.5 text-sm"><dt className="font-bold text-slate-500">{k}</dt><dd className="break-words text-slate-800">{val || '—'}</dd></div>)}
+            </dl>
+            <div className="mt-4 flex gap-3">
+              <button type="button" disabled={busy} onClick={() => act(selected,'approve')} className="flex-1 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">Approve vendor</button>
+              <button type="button" disabled={busy} onClick={() => act(selected,'reject')} className="flex-1 rounded-xl bg-slate-900 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">Reject</button>
+            </div>
+          </>)}
+        </div>
+      </div>
+    </div>
+  )
 }
 function usePendingOrderCount(enabled) {
   const query = useQuery({
@@ -527,7 +578,8 @@ export function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const toast = useToast()
-  const pendingVendors = usePendingVendorCount()
+  const { count: pendingVendors, vendors: pendingVendorList } = usePendingVendors()
+  const [vendorModalOpen, setVendorModalOpen] = useState(false)
   const [alertDismissed, setAlertDismissed] = useState(() => sessionStorage.getItem('pendingVendorAlertDismissed') === '1')
 
   const closeMobile = () => setMobileOpen(false)
@@ -649,7 +701,7 @@ export function AdminLayout() {
             })}
           </div>
 
-          <button type="button" title="Pending vendor approvals" onClick={(e)=>openSupplyPanel(e, toast, '/admin/vendors')} className="relative ml-auto rounded-lg p-2 text-slate-600 hover:bg-orange-50 hover:text-orange-600">
+          <button type="button" title="Pending vendor approvals" onClick={()=>setVendorModalOpen(true)} className="relative ml-auto rounded-lg p-2 text-slate-600 hover:bg-orange-50 hover:text-orange-600">
             <Bell className={pendingVendors>0 ? 'h-5 w-5 animate-[bellshake_1s_ease-in-out_infinite] origin-top text-orange-600' : 'h-5 w-5'} />
             {pendingVendors>0 && <span className="absolute -right-0.5 -top-0.5 rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{pendingVendors}</span>}
             <style>{`@keyframes bellshake{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-6deg)}}`}</style>
@@ -711,9 +763,10 @@ export function AdminLayout() {
         {pendingVendors>0 && !alertDismissed && (
           <div className="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-xl border-2 border-red-500 bg-gradient-to-r from-orange-600 to-red-600 px-4 py-3 text-white shadow-lg lg:mx-6">
             <p className="text-sm font-extrabold">🔔 {pendingVendors} vendor registration pending approval</p>
-            <button type="button" onClick={(e)=>openSupplyPanel(e, toast, '/admin/vendors')} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-red-700">Review &amp; approve</button><button type="button" aria-label="Dismiss" onClick={()=>{sessionStorage.setItem('pendingVendorAlertDismissed','1');setAlertDismissed(true)}} className="ml-auto rounded-lg p-1 hover:bg-white/20"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={()=>setVendorModalOpen(true)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-red-700">Review &amp; approve</button><button type="button" aria-label="Dismiss" onClick={()=>{sessionStorage.setItem('pendingVendorAlertDismissed','1');setAlertDismissed(true)}} className="ml-auto rounded-lg p-1 hover:bg-white/20"><X className="h-4 w-4" /></button>
           </div>
         )}
+        {vendorModalOpen && <VendorApprovalModal vendors={pendingVendorList} onClose={()=>setVendorModalOpen(false)} toast={toast} />}
         <main className="min-w-0 p-4 lg:p-6">
           <Outlet />
         </main>

@@ -101,7 +101,10 @@ class SupplyPortalTest extends TestCase {
   Permission::findOrCreate('admin.access');
   $admin=User::factory()->create(['is_active'=>true]); $admin->givePermissionTo('admin.access');
   SupplyVendor::create(['shop_name'=>'Pending Shop','mobile'=>'01700000099','pin_hash'=>bcrypt('1234'),'status'=>'pending','is_active'=>false]);
-  $this->actingAs($admin,'sanctum')->getJson('/api/v1/admin/supply-pending-vendors')->assertOk()->assertJsonPath('count',1);
+  $this->actingAs($admin,'sanctum')->getJson('/api/v1/admin/supply-pending-vendors')->assertOk()->assertJsonPath('count',1)->assertJsonPath('vendors.0.shop_name','Pending Shop');
+  $pending=SupplyVendor::where('status','pending')->firstOrFail();
+  $this->actingAs($admin,'sanctum')->postJson('/api/v1/admin/supply-vendors/'.$pending->id.'/approve')->assertOk()->assertJsonPath('vendor.status','approved');
+  $this->assertSame('approved',$pending->fresh()->status); $this->assertTrue($pending->fresh()->is_active);
  }
  public function test_admin_sso_rejects_non_admin(): void {
   $user=User::factory()->create(['is_active'=>true]);
