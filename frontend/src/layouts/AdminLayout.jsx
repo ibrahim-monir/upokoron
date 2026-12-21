@@ -284,9 +284,9 @@ function NavItem({ item, onNavigate, prominent = false, badge = 0, inset = false
 function usePendingVendors() {
   const query = useQuery({ queryKey: ['admin','supply-pending-vendors'], queryFn: () => get('/admin/supply-pending-vendors'), staleTime: 30_000, refetchInterval: 60_000 })
   const data = query.data?.data ?? query.data ?? {}
-  return { count: data.count ?? 0, vendors: data.vendors ?? [], refetch: query.refetch }
+  return { count: data.count ?? 0, vendors: data.vendors ?? [], approved: data.approved ?? [], refetch: query.refetch }
 }
-function VendorApprovalModal({ vendors, onClose, toast }) {
+function VendorApprovalModal({ vendors, approved = [], onClose, toast }) {
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -312,7 +312,7 @@ function VendorApprovalModal({ vendors, onClose, toast }) {
           <button type="button" onClick={onClose} aria-label="Close" className="ml-auto rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
         </div>
         <div className="px-5 py-4">
-          {waLink && <a href={waLink} target="_blank" rel="noopener noreferrer" className="mb-4 block rounded-xl bg-emerald-600 px-4 py-3 text-center text-sm font-bold text-white">Send approval message on WhatsApp</a>}
+          {waLink && <a href={waLink} target="_blank" rel="noopener noreferrer" className="mb-4 block rounded-xl bg-emerald-600 px-4 py-3 text-center text-sm font-bold text-white">Send / Resend approval message on WhatsApp</a>}
           {!selected && (vendors.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No pending vendor registrations.</p> : vendors.map((v) => (
             <button key={v.id} type="button" onClick={() => setSelected(v)} className="mb-3 flex w-full items-center gap-3 rounded-xl border border-slate-200 p-3 text-left hover:border-orange-300 hover:bg-orange-50">
               {v.profile_image ? <img src={v.profile_image} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-orange-100 font-black text-orange-700">{initials(v.shop_name || '')}</span>}
@@ -320,16 +320,31 @@ function VendorApprovalModal({ vendors, onClose, toast }) {
               <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-800">Pending</span>
             </button>
           )))}
+          {!selected && approved.length > 0 && (<>
+            <h3 className="mb-2 mt-5 text-sm font-extrabold text-slate-900">Approved vendors — resend approval message</h3>
+            {approved.map((v) => (
+              <div key={v.id} className="mb-3 flex w-full items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                <button type="button" onClick={() => setSelected(v)} className="min-w-0 flex-1 text-left">
+                  <span className="block truncate text-sm font-extrabold text-slate-900">{v.shop_name}</span>
+                  <span className="block truncate text-xs text-slate-500">{v.owner_name} · {v.mobile} · {v.thana}, {v.district}</span>
+                </button>
+                {v.wa_approval_link && <a href={v.wa_approval_link} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white">Send / Resend WhatsApp</a>}
+              </div>
+            ))}
+          </>)}
           {selected && (<>
-            <button type="button" onClick={() => setSelected(null)} className="mb-3 text-xs font-bold text-orange-700">← Back to pending list</button>
+            <button type="button" onClick={() => setSelected(null)} className="mb-3 text-xs font-bold text-orange-700">← Back to vendor list</button>
             <div className="flex items-center gap-3">{selected.profile_image && <img src={selected.profile_image} alt="" className="h-16 w-16 rounded-2xl object-cover" />}<h3 className="text-lg font-extrabold text-slate-900">{selected.shop_name}</h3></div>
             <dl className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200">
               {rows.map(([k,val]) => <div key={k} className="grid grid-cols-[130px_1fr] gap-3 px-4 py-2.5 text-sm"><dt className="font-bold text-slate-500">{k}</dt><dd className="break-words text-slate-800">{val || '—'}</dd></div>)}
             </dl>
+            {selected.status === 'approved' && selected.wa_approval_link ? (
+              <a href={selected.wa_approval_link} target="_blank" rel="noopener noreferrer" className="mt-4 block rounded-xl bg-emerald-600 px-4 py-3 text-center text-sm font-bold text-white">Send / Resend approval message on WhatsApp</a>
+            ) : (
             <div className="mt-4 flex gap-3">
               <button type="button" disabled={busy} onClick={() => act(selected,'approve')} className="flex-1 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">Approve vendor</button>
               <button type="button" disabled={busy} onClick={() => act(selected,'reject')} className="flex-1 rounded-xl bg-slate-900 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">Reject</button>
-            </div>
+            </div>)}
           </>)}
         </div>
       </div>
@@ -578,7 +593,7 @@ export function AdminLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const toast = useToast()
-  const { count: pendingVendors, vendors: pendingVendorList } = usePendingVendors()
+  const { count: pendingVendors, vendors: pendingVendorList, approved: approvedVendorList } = usePendingVendors()
   const [vendorModalOpen, setVendorModalOpen] = useState(false)
   const [alertDismissed, setAlertDismissed] = useState(() => sessionStorage.getItem('pendingVendorAlertDismissed') === '1')
 
@@ -766,7 +781,7 @@ export function AdminLayout() {
             <button type="button" onClick={()=>setVendorModalOpen(true)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-red-700">Review &amp; approve</button><button type="button" aria-label="Dismiss" onClick={()=>{sessionStorage.setItem('pendingVendorAlertDismissed','1');setAlertDismissed(true)}} className="ml-auto rounded-lg p-1 hover:bg-white/20"><X className="h-4 w-4" /></button>
           </div>
         )}
-        {vendorModalOpen && <VendorApprovalModal vendors={pendingVendorList} onClose={()=>setVendorModalOpen(false)} toast={toast} />}
+        {vendorModalOpen && <VendorApprovalModal vendors={pendingVendorList} approved={approvedVendorList} onClose={()=>setVendorModalOpen(false)} toast={toast} />}
         <main className="min-w-0 p-4 lg:p-6">
           <Outlet />
         </main>

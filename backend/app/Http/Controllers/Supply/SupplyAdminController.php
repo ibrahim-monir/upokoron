@@ -42,13 +42,14 @@ class SupplyAdminController extends Controller {
  }
  public function pendingVendors(Request $r){ if(!$r->user() || !$r->user()->canAccessAdmin()) return response()->json(['message'=>'Admin access required.'],403);
   $pending=SupplyVendor::with(['orders.payments'])->where('status','pending')->latest()->get()->map(fn($v)=>$this->vendorPayload($v));
-  return response()->json(['count'=>$pending->count(),'vendors'=>$pending]); }
+  $approved=SupplyVendor::with(['orders.payments'])->where('status','approved')->latest('updated_at')->limit(50)->get()->map(fn($v)=>$this->vendorPayload($v));
+  return response()->json(['count'=>$pending->count(),'vendors'=>$pending,'approved'=>$approved]); }
  private function vendorPayload(SupplyVendor $v): array { $orders=$v->relationLoaded('orders')?$v->orders:$v->orders()->with('payments')->get();
-  return ['id'=>$v->id,'shop_name'=>$v->shop_name,'owner_name'=>$v->owner_name,'mobile'=>$v->mobile,'whatsapp'=>$v->whatsapp,'district'=>$v->district,'thana'=>$v->thana,'address'=>$v->address,'profile_image'=>$v->profile_image,'status'=>$v->status??'approved','is_active'=>(bool)$v->is_active,'registered_at'=>optional($v->created_at)->toDateTimeString(),'last_login_at'=>optional($v->last_login_at)->toDateTimeString(),'pin_reset_requested_at'=>optional($v->pin_reset_requested_at)->toDateTimeString(),'orders_count'=>$orders->count(),'total_sales'=>(float)$orders->sum('delivered_total'),'total_due'=>(float)$orders->sum(fn($o)=>$o->due())]; }
- private function approveVendor(SupplyVendor $vendor): string { $vendor->forceFill(['status'=>'approved','is_active'=>true])->save(); app(SupplyVendorUserLink::class)->link($vendor);
-  $num=$vendor->whatsapp?:$vendor->mobile; if(str_starts_with($num,'0')) $num='88'.$num;
+  return ['id'=>$v->id,'shop_name'=>$v->shop_name,'owner_name'=>$v->owner_name,'mobile'=>$v->mobile,'whatsapp'=>$v->whatsapp,'district'=>$v->district,'thana'=>$v->thana,'address'=>$v->address,'profile_image'=>$v->profile_image,'status'=>$v->status??'approved','is_active'=>(bool)$v->is_active,'registered_at'=>optional($v->created_at)->toDateTimeString(),'last_login_at'=>optional($v->last_login_at)->toDateTimeString(),'pin_reset_requested_at'=>optional($v->pin_reset_requested_at)->toDateTimeString(),'orders_count'=>$orders->count(),'total_sales'=>(float)$orders->sum('delivered_total'),'total_due'=>(float)$orders->sum(fn($o)=>$o->due()),'wa_approval_link'=>($v->status??'approved')==='approved'?$this->approvalWaLink($v):null]; }
+ private function approvalWaLink(SupplyVendor $vendor): string { $num=$vendor->whatsapp?:$vendor->mobile; if(str_starts_with($num,'0')) $num='88'.$num;
   $greet=$vendor->owner_name?trim($vendor->owner_name).' bhai':$vendor->shop_name;
   return 'https://wa.me/'.$num.'?text='.urlencode("Assalamu Alaikum {$greet}, your shop {$vendor->shop_name} Upokoron Supply vendor account is approved. Login here: https://supply.upokoron.com with your mobile number and PIN. Delivery is always free."); }
+ private function approveVendor(SupplyVendor $vendor): string { $vendor->forceFill(['status'=>'approved','is_active'=>true])->save(); app(SupplyVendorUserLink::class)->link($vendor); return $this->approvalWaLink($vendor); }
  public function vendorApproveApi(Request $r, SupplyVendor $vendor){ if(!$r->user() || !$r->user()->canAccessAdmin()) return response()->json(['message'=>'Admin access required.'],403);
   $wa=$this->approveVendor($vendor); return response()->json(['message'=>'Vendor approved.','vendor'=>$this->vendorPayload($vendor->fresh()),'wa_link'=>$wa]); }
  public function vendorRejectApi(Request $r, SupplyVendor $vendor){ if(!$r->user() || !$r->user()->canAccessAdmin()) return response()->json(['message'=>'Admin access required.'],403);
@@ -82,7 +83,7 @@ class SupplyAdminController extends Controller {
  public function vendorShow(SupplyVendor $vendor){ $vendor->load(['orders.items','orders.payments','exchanges.item']); $pin=session('supply_welcome_pin_'.$vendor->id); $wa=null;
   if($pin){ $greet=$vendor->owner_name?trim($vendor->owner_name).' bhai':$vendor->shop_name; $msg="Assalamu Alaikum {$greet}, welcome to Upokoron Supply. Your shop: {$vendor->shop_name}.\nOrder here: https://supply.upokoron.com\nLogin mobile: {$vendor->mobile}\nPIN: {$pin}\nDelivery is always free. For help call 01928835756.";
    $num=$vendor->whatsapp?:$vendor->mobile; if(str_starts_with($num,'0')) $num='88'.$num; $wa='https://wa.me/'.$num.'?text='.urlencode($msg); }
-  return view('supply.admin_vendor',['vendor'=>$vendor,'waLink'=>$wa,'products'=>SupplyProduct::with(['variation.product','variation.inventory'])->where('is_active',true)->orderByDesc('id')->get()]); }
+  return view('supply.admin_vendor',['vendor'=>$vendor,'waLink'=>$wa,'approvalWaLink'=>($vendor->status??'approved')==='approved'?$this->approvalWaLink($vendor):null,'products'=>SupplyProduct::with(['variation.product','variation.inventory'])->where('is_active',true)->orderByDesc('id')->get()]); }
  public function vendorUpdate(Request $r, SupplyVendor $vendor){ $data=$this->vendorData($r,$vendor); $data['mobile']=preg_replace('/\D/','',$data['mobile']); $data['whatsapp']=$data['whatsapp']?preg_replace('/\D/','',$data['whatsapp']):$data['mobile'];
   if($r->filled('pin')){ $data['pin_hash']=Hash::make($r->pin); session(['supply_welcome_pin_'.$vendor->id=>$r->pin]); }
   $data['is_active']=$r->boolean('is_active',true); $vendor->update($data); app(SupplyVendorUserLink::class)->link($vendor); return redirect()->route('supply.admin.vendor',$vendor)->with('success','Vendor updated.'); }

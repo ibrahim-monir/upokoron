@@ -13,7 +13,7 @@
 </table>
 @if(($vendor->status??'approved')==='pending')<form method="post" action="{{ route('supply.admin.vendor.approve',$vendor) }}" style="display:inline">@csrf<button class="green">Approve vendor</button></form>
 <form method="post" action="{{ route('supply.admin.vendor.reject',$vendor) }}" style="display:inline" onsubmit="return confirm('Reject this registration?')">@csrf<button class="secondary">Reject</button></form>@endif
-@if(session('wa_link'))<a class="btn green" target="_blank" href="{{ session('wa_link') }}">Send approval message on WhatsApp</a>@endif
+@if($approvalWaLink ?? null)<a class="btn green" target="_blank" rel="noopener" href="{{ $approvalWaLink }}">Send / Resend approval message on WhatsApp</a>@endif
 <a class="btn secondary" href="{{ route('supply.admin.vendor.edit',$vendor) }}">Edit vendor / reset PIN</a>
 @if($waLink)<a class="btn green" target="_blank" href="{{ $waLink }}">Send WhatsApp welcome (login + PIN)</a>@else<p class="muted">To resend login details, edit vendor and set a new PIN, then send WhatsApp welcome.</p>@endif</div>
 <div class="card"><h3>Create order for this vendor</h3><form method="post" action="{{ route('supply.admin.order.create') }}">@csrf<input type="hidden" name="supply_vendor_id" value="{{ $vendor->id }}">
