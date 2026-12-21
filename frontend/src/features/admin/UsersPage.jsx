@@ -133,7 +133,7 @@ export default function UsersPage() {
         <div className="grid place-items-center py-16">
           <Spinner />
         </div>
-      ) : users.length === 0 ? (
+      ) : query.isError ? null : users.length === 0 ? (
         <EmptyState icon={Users} title="No users" />
       ) : (
         <>

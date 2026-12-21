@@ -6,6 +6,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class UserManagementTest extends TestCase
@@ -20,6 +21,19 @@ class UserManagementTest extends TestCase
         $this->getJson('/api/v1/admin/users')
             ->assertOk()
             ->assertJsonCount(4, 'data');
+    }
+
+
+    public function test_role_filters_return_matching_users(): void
+    {
+        $this->actingAsRole('owner');
+        foreach (['customer', 'vendor'] as $role) {
+            Role::findOrCreate($role);
+            User::factory()->create()->assignRole($role);
+        }
+        $this->getJson('/api/v1/admin/users?role=admin')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/admin/users?role=customer')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/admin/users?role=vendor')->assertOk()->assertJsonCount(1, 'data');
     }
 
     public function test_a_support_user_cannot_list_users(): void

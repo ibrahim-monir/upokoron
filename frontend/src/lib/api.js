@@ -103,8 +103,12 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 419) {
-      // The session expired and took the CSRF token with it.
       resetCsrfCookie()
+    }
+    if (error.response?.status === 401 && window.location.pathname.startsWith('/admin') && !window.location.pathname.startsWith('/admin/login')) {
+      try { localStorage.removeItem('upokoron-auth') } catch {}
+      const back = encodeURIComponent(window.location.pathname + window.location.search)
+      window.location.assign(`/admin/login?return=${back}`)
     }
 
     return Promise.reject(new ApiError(error.response, error.message))
