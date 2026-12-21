@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   BarChart3,
+  Bell,
   BookOpen,
   Boxes,
   ChevronDown,
@@ -527,6 +528,7 @@ export function AdminLayout() {
   const [accountOpen, setAccountOpen] = useState(false)
   const toast = useToast()
   const pendingVendors = usePendingVendorCount()
+  const [alertDismissed, setAlertDismissed] = useState(() => sessionStorage.getItem('pendingVendorAlertDismissed') === '1')
 
   const closeMobile = () => setMobileOpen(false)
 
@@ -647,7 +649,12 @@ export function AdminLayout() {
             })}
           </div>
 
-          <div className="ml-auto relative">
+          <button type="button" title="Pending vendor approvals" onClick={(e)=>openSupplyPanel(e, toast, '/admin/vendors')} className="relative ml-auto rounded-lg p-2 text-slate-600 hover:bg-orange-50 hover:text-orange-600">
+            <Bell className={pendingVendors>0 ? 'h-5 w-5 animate-[bellshake_1s_ease-in-out_infinite] origin-top text-orange-600' : 'h-5 w-5'} />
+            {pendingVendors>0 && <span className="absolute -right-0.5 -top-0.5 rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{pendingVendors}</span>}
+            <style>{`@keyframes bellshake{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-6deg)}}`}</style>
+          </button>
+          <div className="relative">
             <button
               type="button"
               onClick={() => setAccountOpen((value) => !value)}
@@ -701,10 +708,10 @@ export function AdminLayout() {
           </div>
         </header>
 
-        {pendingVendors>0 && (
-          <div className="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-xl border-2 border-orange-400 bg-orange-50 px-4 py-3 lg:mx-6">
-            <p className="text-sm font-bold text-orange-900">{pendingVendors} vendor registration pending approval</p>
-            <button type="button" onClick={(e)=>openSupplyPanel(e, toast, '/admin/vendors')} className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-bold text-white">Review &amp; approve</button>
+        {pendingVendors>0 && !alertDismissed && (
+          <div className="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-xl border-2 border-red-500 bg-gradient-to-r from-orange-600 to-red-600 px-4 py-3 text-white shadow-lg lg:mx-6">
+            <p className="text-sm font-extrabold">🔔 {pendingVendors} vendor registration pending approval</p>
+            <button type="button" onClick={(e)=>openSupplyPanel(e, toast, '/admin/vendors')} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-red-700">Review &amp; approve</button><button type="button" aria-label="Dismiss" onClick={()=>{sessionStorage.setItem('pendingVendorAlertDismissed','1');setAlertDismissed(true)}} className="ml-auto rounded-lg p-1 hover:bg-white/20"><X className="h-4 w-4" /></button>
           </div>
         )}
         <main className="min-w-0 p-4 lg:p-6">
