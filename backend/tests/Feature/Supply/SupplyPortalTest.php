@@ -139,6 +139,12 @@ class SupplyPortalTest extends TestCase {
   $user=User::factory()->create(['is_active'=>true]);
   $this->actingAs($user,'sanctum')->postJson('/api/v1/admin/supply-sso')->assertForbidden();
  }
+ public function test_vendor_order_detail_renders_invoice(): void {
+  $svc=app(SupplyOrderService::class); $order=$svc->createOrder($this->vendor,[['supply_product_id'=>$this->supply->id,'quantity'=>1]],'vendor');
+  $order->forceFill(['history'=>[['at'=>'2026-12-21 10:00:00','message'=>'Order created']],'due_date'=>'2026-12-28'])->save();
+  $this->call('POST','http://supply.upokoron.com/login',['mobile'=>'01700000001','pin'=>'1234'])->assertRedirect('http://supply.upokoron.com/home');
+  $this->call('GET','http://supply.upokoron.com/orders/'.$order->id)->assertOk()->assertSee('Invoice / Order #'.$order->id)->assertSee('Test Shop')->assertSee('Remaining');
+ }
  public function test_admin_products_page_loads_paginated(): void {
   Permission::findOrCreate('admin.access');
   $admin=User::factory()->create(['is_active'=>true]); $admin->givePermissionTo('admin.access');

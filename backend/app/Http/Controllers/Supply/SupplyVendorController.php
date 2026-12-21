@@ -88,7 +88,7 @@ class SupplyVendorController extends Controller {
   try{ $order=$svc->createOrder($this->vendor($r),$lines,'vendor',$r->input('note')); }catch(\Throwable $e){ return back()->withErrors(['cart'=>$e->getMessage()]); }
   session()->forget('supply_cart'); return redirect()->route('supply.order',$order)->with('success','Order placed. We will confirm and deliver.'); }
  public function orders(Request $r){ $vendor=$this->vendor($r); $orders=SupplyOrder::with(['items','payments'])->where('supply_vendor_id',$vendor->id)->latest()->paginate(30); return view('supply.vendor_orders',['vendor'=>$vendor,'orders'=>$orders]); }
- public function order(Request $r, SupplyOrder $order){ $vendor=$this->vendor($r); abort_unless($order->supply_vendor_id===$vendor->id,404); $order->load(['items','payments','exchanges.item']); return view('supply.order_detail',['vendor'=>$vendor,'order'=>$order,'isAdmin'=>false]); }
+ public function order(Request $r, SupplyOrder $order){ $vendor=$this->vendor($r); abort_unless($order->supply_vendor_id===$vendor->id,404); $order->load(['vendor','items','payments','exchanges.item']); return view('supply.order_detail',['vendor'=>$vendor,'order'=>$order,'isAdmin'=>false]); }
  public function exchange(Request $r, SupplyOrder $order){ $vendor=$this->vendor($r); abort_unless($order->supply_vendor_id===$vendor->id,404);
   $r->validate(['supply_order_item_id'=>'required|integer','quantity'=>'required|integer|min:1','reason'=>'required|string|max:500']);
   $item=$order->items()->findOrFail($r->supply_order_item_id); abort_if($r->quantity>$item->delivered_quantity,422,'Exchange quantity is more than delivered quantity.');
