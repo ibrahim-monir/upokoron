@@ -154,10 +154,21 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    /* scroll-fix-v1: the page always scrolls vertically; clip (not hidden)
+       stops sideways overflow without creating a scroll container that
+       breaks sticky headers/bottom nav. */
+    height: auto;
+    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   body {
     @apply bg-ink-50 text-ink-900 font-sans antialiased;
+    height: auto;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-x: clip;
+    overscroll-behavior-y: auto;
   }
 
   /* Figures that sit in columns must line up, everywhere. */
