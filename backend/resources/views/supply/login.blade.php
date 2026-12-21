@@ -35,7 +35,8 @@ main{padding:30px 22px 18px;text-align:center;background:#fff}
     <button class="login-btn">Login</button>
   </form>
   <a class="guest-btn" href="{{ route('supply.guest') }}">View products as guest</a>
-  <p class="muted" style="margin:14px 0 0">New vendor? Call <a href="tel:01928835756" style="color:#e11d1d;font-weight:800">01928835756</a></p>
+  <a class="guest-btn" style="margin-top:10px;background:linear-gradient(90deg,#ff2e1f,#ff7a00);color:#fff;border:0" href="{{ route('supply.register') }}">Create vendor account</a>
+  <p class="muted" style="margin:14px 0 0"><a href="{{ route('supply.forgot.pin') }}" style="color:#e11d1d;font-weight:800">Forgot PIN?</a> · New vendor? Call <a href="tel:01928835756" style="color:#e11d1d;font-weight:800">01928835756</a></p>
   <div class="biz">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:-2px"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="3"/></svg> Bason, Gazipur City ·
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:-2px"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> <a href="https://www.upokoron.com">www.upokoron.com</a>

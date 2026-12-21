@@ -5,6 +5,10 @@ use Illuminate\Support\Facades\Route;
 Route::domain(config('supply.domain'))->name('supply.')->group(function(){
  Route::get('/',[SupplyVendorController::class,'loginForm'])->name('login');
  Route::post('/login',[SupplyVendorController::class,'login'])->name('login.post');
+ Route::get('/register',[SupplyVendorController::class,'registerForm'])->name('register');
+ Route::post('/register',[SupplyVendorController::class,'register'])->name('register.post');
+ Route::get('/forgot-pin',[SupplyVendorController::class,'forgotPinForm'])->name('forgot.pin');
+ Route::post('/forgot-pin',[SupplyVendorController::class,'forgotPin'])->name('forgot.pin.post');
  Route::get('/guest',[SupplyVendorController::class,'guest'])->name('guest');
  Route::get('/api/products',[SupplyVendorController::class,'guestApi'])->name('guest.api');
  Route::post('/logout',[SupplyVendorController::class,'logout'])->name('logout');
@@ -16,6 +20,9 @@ Route::domain(config('supply.domain'))->name('supply.')->group(function(){
   Route::post('/cart/set',[SupplyVendorController::class,'cartSet'])->name('cart.set');
   Route::post('/repeat',[SupplyVendorController::class,'repeat'])->name('repeat');
   Route::post('/checkout',[SupplyVendorController::class,'checkout'])->name('checkout');
+  Route::get('/account',[SupplyVendorController::class,'account'])->name('account');
+  Route::post('/account/profile',[SupplyVendorController::class,'accountProfile'])->name('account.profile');
+  Route::post('/account/pin',[SupplyVendorController::class,'accountPin'])->name('account.pin');
   Route::get('/orders',[SupplyVendorController::class,'orders'])->name('orders');
   Route::get('/orders/{order}',[SupplyVendorController::class,'order'])->name('order');
   Route::post('/orders/{order}/exchange',[SupplyVendorController::class,'exchange'])->name('exchange');
@@ -33,6 +40,8 @@ Route::domain(config('supply.domain'))->name('supply.')->group(function(){
    Route::get('/vendors/{vendor}',[SupplyAdminController::class,'vendorShow'])->name('vendor');
    Route::get('/vendors/{vendor}/edit',fn($vendor)=>app(SupplyAdminController::class)->vendorForm(\App\Models\SupplyVendor::findOrFail($vendor)))->name('vendor.edit');
    Route::post('/vendors/{vendor}',[SupplyAdminController::class,'vendorUpdate'])->name('vendor.update');
+   Route::post('/vendors/{vendor}/approve',[SupplyAdminController::class,'vendorApprove'])->name('vendor.approve');
+   Route::post('/vendors/{vendor}/reject',[SupplyAdminController::class,'vendorReject'])->name('vendor.reject');
    Route::get('/products',[SupplyAdminController::class,'products'])->name('products');
    Route::post('/products',[SupplyAdminController::class,'productStore'])->name('product.store');
    Route::post('/products/{product}',[SupplyAdminController::class,'productUpdate'])->name('product.update');

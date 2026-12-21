@@ -8,6 +8,7 @@ use App\Models\SupplyProduct;
 use App\Models\SupplyVendor;
 use App\Services\SupplyPortal\SupplyCatalogueSync;
 use App\Services\SupplyPortal\SupplyOrderService;
+use App\Support\BangladeshAreas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -16,11 +17,42 @@ class SupplyVendorController extends Controller {
  public function login(Request $r){
   $r->validate(['mobile'=>'required|string','pin'=>'required|string']);
   $vendor=SupplyVendor::where('mobile',preg_replace('/\D/','',$r->mobile))->orWhere('mobile',$r->mobile)->first();
+  if($vendor && ($vendor->status??'approved')==='pending') return back()->withErrors(['mobile'=>'Your registration is pending approval. We will notify you on WhatsApp after approval.'])->withInput();
   if(!$vendor || !$vendor->is_active || !Hash::check($r->pin,$vendor->pin_hash)) return back()->withErrors(['mobile'=>'Mobile number or PIN is incorrect.'])->withInput();
   $r->session()->regenerate(); $r->session()->put('supply_vendor_id',$vendor->id);
   $vendor->last_login_at=now(); $token=Str::random(64); $vendor->remember_token_hash=hash('sha256',$token); $vendor->save();
   return redirect()->route('supply.home')->withCookie(cookie('supply_vendor_remember',$token,60*24*90,'/',null,true,true,false,'lax'));
  }
+ public function registerForm(){ return view('supply.register',['districts'=>BangladeshAreas::districts(),'thanas'=>BangladeshAreas::thanas()]); }
+ public function register(Request $r){
+  $r->validate(['shop_name'=>'required|string|max:255','owner_name'=>'nullable|string|max:255','mobile'=>'required|string|max:30','whatsapp'=>'nullable|string|max:30','district'=>'nullable|string','thana'=>'nullable|string','address'=>'nullable|string|max:500','pin'=>'required|string|min:4|max:32|confirmed','profile_image'=>'nullable|image|max:4096']);
+  $mobile=preg_replace('/\D/','',$r->mobile);
+  if(SupplyVendor::where('mobile',$mobile)->exists()) return back()->withErrors(['mobile'=>'This mobile number is already registered. Login or call 01928835756.'])->withInput();
+  $data=$r->only(['shop_name','owner_name','district','thana','address']);
+  $data['mobile']=$mobile; $data['whatsapp']=$r->whatsapp?preg_replace('/\D/','',$r->whatsapp):$mobile;
+  $data['pin_hash']=Hash::make($r->pin); $data['status']='pending'; $data['is_active']=false;
+  if($r->hasFile('profile_image')) $data['profile_image']='https://upokoron.com/uploads/'.$r->file('profile_image')->store('supply-vendors','uploads');
+  SupplyVendor::create($data);
+  return redirect()->route('supply.login')->with('success','Registration received. Your account is pending approval — we will notify you on WhatsApp.');
+ }
+ public function forgotPinForm(){ return view('supply.forgot_pin'); }
+ public function forgotPin(Request $r){
+  $r->validate(['mobile'=>'required|string']);
+  $vendor=SupplyVendor::where('mobile',preg_replace('/\D/','',$r->mobile))->first();
+  if($vendor) $vendor->forceFill(['pin_reset_requested_at'=>now()])->save();
+  return back()->with('success','PIN reset request sent. We will contact you on WhatsApp to set a new PIN.');
+ }
+ public function account(Request $r){ return view('supply.account',['vendor'=>$this->vendor($r)]); }
+ public function accountProfile(Request $r){ $vendor=$this->vendor($r);
+  $r->validate(['shop_name'=>'required|string|max:255','owner_name'=>'nullable|string|max:255','whatsapp'=>'nullable|string|max:30','address'=>'nullable|string|max:500','profile_image'=>'nullable|image|max:4096']);
+  $data=$r->only(['shop_name','owner_name','address']); $data['whatsapp']=$r->whatsapp?preg_replace('/\D/','',$r->whatsapp):$vendor->mobile;
+  if($r->hasFile('profile_image')) $data['profile_image']='https://upokoron.com/uploads/'.$r->file('profile_image')->store('supply-vendors','uploads');
+  $vendor->update($data); return back()->with('success','Profile updated.'); }
+ public function accountPin(Request $r){ $vendor=$this->vendor($r);
+  $r->validate(['current_pin'=>'required|string','pin'=>'required|string|min:4|max:32|confirmed']);
+  if(!Hash::check($r->current_pin,$vendor->pin_hash)) return back()->withErrors(['current_pin'=>'Current PIN is incorrect.']);
+  $vendor->forceFill(['pin_hash'=>Hash::make($r->pin),'pin_reset_requested_at'=>null])->save();
+  return back()->with('success','PIN updated.'); }
  public function guest(Request $r){ app(SupplyCatalogueSync::class)->syncIfStale(); $q=trim((string)$r->query('q','')); $cat=$r->query('category');
   $products=SupplyProduct::with(['variation.product.primaryImage','variation.product.images','variation.inventory','category'])->where('is_active',true)
    ->when($cat,fn($x)=>$x->where('supply_category_id',$cat))

@@ -44,6 +44,12 @@ class SupplyAdminController extends Controller {
  public function vendorStore(Request $r){ $data=$this->vendorData($r); $data['mobile']=preg_replace('/\D/','',$data['mobile']); $data['whatsapp']=$data['whatsapp']?preg_replace('/\D/','',$data['whatsapp']):$data['mobile']; $data['pin_hash']=Hash::make($r->pin);
   $vendor=SupplyVendor::create($data); app(SupplyVendorUserLink::class)->link($vendor); session(['supply_welcome_pin_'.$vendor->id=>$r->pin]);
   return redirect()->route('supply.admin.vendor',$vendor)->with('success','Vendor saved. Send the WhatsApp welcome message below.'); }
+ public function vendorApprove(SupplyVendor $vendor){ $vendor->forceFill(['status'=>'approved','is_active'=>true])->save(); app(SupplyVendorUserLink::class)->link($vendor);
+  $num=$vendor->whatsapp?:$vendor->mobile; if(str_starts_with($num,'0')) $num='88'.$num;
+  $wa='https://wa.me/'.$num.'?text='.urlencode("Assalamu Alaikum {$vendor->shop_name}, your Upokoron Supply vendor account is approved. Login here: https://supply.upokoron.com with your mobile number and PIN. Delivery is always free.");
+  return redirect()->route('supply.admin.vendors')->with('success','Vendor approved.')->with('wa_link',$wa); }
+ public function vendorReject(SupplyVendor $vendor){ $vendor->forceFill(['status'=>'rejected','is_active'=>false])->save();
+  return redirect()->route('supply.admin.vendors')->with('success','Vendor registration rejected.'); }
  public function vendorShow(SupplyVendor $vendor){ $vendor->load(['orders.items','orders.payments','exchanges.item']); $pin=session('supply_welcome_pin_'.$vendor->id); $wa=null;
   if($pin){ $msg="Assalamu Alaikum {$vendor->shop_name}, welcome to Upokoron Supply.\nOrder here: https://supply.upokoron.com\nLogin mobile: {$vendor->mobile}\nPIN: {$pin}\nDelivery is always free. For help call 01928835756.";
    $num=$vendor->whatsapp?:$vendor->mobile; if(str_starts_with($num,'0')) $num='88'.$num; $wa='https://wa.me/'.$num.'?text='.urlencode($msg); }
