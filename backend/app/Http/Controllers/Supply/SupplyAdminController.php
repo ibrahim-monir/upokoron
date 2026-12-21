@@ -76,7 +76,7 @@ class SupplyAdminController extends Controller {
   return ['pendingOrders'=>SupplyOrder::with('vendor')->where('status','pending')->latest()->get(),
    'exchanges'=>SupplyExchange::with(['vendor','item'])->whereIn('status',['requested','waiting','ready'])->latest()->get(),
    'dueOrders'=>SupplyOrder::with(['vendor','payments'])->where('delivered_total','>',0)->whereNotNull('due_date')->where('due_date','<=',now()->addDays(2)->toDateString())->get()->filter(fn($o)=>$o->due()>0),
-   'lowStock'=>SupplyProduct::with(['variation.product','variation.inventory'])->where('is_active',true)->get()->filter(fn($p)=>$p->available()<=5)];
+   'pendingVendors'=>SupplyVendor::where('status','pending')->count(),'pinResets'=>SupplyVendor::whereNotNull('pin_reset_requested_at')->count(),'lowStock'=>SupplyProduct::with(['variation.product','variation.inventory'])->where('is_active',true)->get()->filter(fn($p)=>$p->available()<=5)];
  }
  public function tasksPage(){ return view('supply.admin_tasks',['tasks'=>$this->tasks()]); }
  // Vendors

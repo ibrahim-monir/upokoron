@@ -13,6 +13,17 @@
 .stat.alert{background:linear-gradient(135deg,#fff7ed,#ffedd5);outline:2px solid #f97316}
 .dash-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
 .dash-actions a{margin:0;text-align:center;padding:14px 8px;font-size:14px}
+.ro-head{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 10px}.ro-head h2{margin:0;font-size:18px}.ro-head a{font-size:12px;color:#ff2e1f;font-weight:800;text-decoration:none}
+.ro-card{display:block;background:#fff;border-radius:18px;padding:14px;margin:0 0 10px;text-decoration:none;color:#14213d;box-shadow:0 4px 14px rgba(15,23,42,.06)}
+.ro-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ro-shop{font-size:15px;font-weight:900;line-height:1.3}
+.ro-sub{font-size:12px;color:#64748b;font-weight:600;margin-top:2px}
+.ro-amounts{display:flex;gap:10px;margin-top:12px}
+.ro-amt{flex:1;background:#f8fafc;border:1px solid #e8eef6;border-radius:13px;padding:9px 12px}
+.ro-amt span{display:block;font-size:11px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.04em}
+.ro-amt b{font-size:15px;font-weight:900}
+.ro-amt.due-hot{background:#fef2f2;border-color:#fecaca}.ro-amt.due-hot b{color:#b91c1c}
+.ro-amt.due-clear b{color:#15803d}
 </style>
 <h1>Dashboard</h1>
 @if(($stats['pendingVendors']??0)>0)<div class="card" style="background:linear-gradient(135deg,#fff7ed,#ffedd5);border:2px solid #f97316"><strong>{{ $stats['pendingVendors'] }} vendor registration pending approval</strong><br><a class="btn" href="{{ route('supply.admin.vendors') }}">Review &amp; approve vendors</a></div>@endif
@@ -27,5 +38,6 @@
 </div>
 <div class="dash-actions"><a class="btn" href="{{ route('supply.admin.vendor.create') }}">Add vendor</a><a class="btn secondary" href="{{ route('supply.admin.products') }}">Add wholesale product</a><a class="btn secondary" href="{{ route('supply.admin.reports') }}">Reports</a><a class="btn secondary" href="{{ route('supply.admin.categories') }}">Categories</a></div>
 @include('supply._tasks',['tasks'=>$tasks])
-<h2>Recent orders</h2>@foreach($orders as $o)<div class="card"><a href="{{ route('supply.admin.order',$o) }}">Order #{{ $o->id }}</a> {{ $o->vendor->shop_name }} <span class="badge">{{ $o->status }}</span> ৳{{ number_format($o->total,2) }} Due ৳{{ number_format($o->due(),2) }}</div>@endforeach
+<div class="ro-head"><h2>Recent orders</h2><a href="{{ route('supply.admin.orders') }}">View all →</a></div>
+@forelse($orders as $o)<a class="ro-card" href="{{ route('supply.admin.order',$o) }}"><span class="ro-top"><span><span class="ro-shop">{{ $o->vendor?->shop_name ?? 'Vendor' }}</span><span class="ro-sub" style="display:block">Order #{{ $o->id }} · {{ $o->items->count() }} {{ $o->items->count()===1?'item':'items' }} · {{ $o->created_at?->format('d M Y, h:i A') }}</span></span><span class="st-badge st-{{ $o->status }}">{{ str_replace('_',' ',$o->status) }}</span></span><span class="ro-amounts"><span class="ro-amt"><span>Total</span><b>৳{{ number_format($o->total,2) }}</b></span><span class="ro-amt {{ $o->due()>0?'due-hot':'due-clear' }}"><span>Due</span><b>{{ $o->due()>0?'৳'.number_format($o->due(),2):'No due' }}</b></span></span></a>@empty<div class="card" style="text-align:center"><span class="muted">No orders yet.</span></div>@endforelse
 @endsection

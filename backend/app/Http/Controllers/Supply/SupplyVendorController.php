@@ -94,6 +94,27 @@ class SupplyVendorController extends Controller {
   $item=$order->items()->findOrFail($r->supply_order_item_id); abort_if($r->quantity>$item->delivered_quantity,422,'Exchange quantity is more than delivered quantity.');
   SupplyExchange::create(['supply_vendor_id'=>$vendor->id,'supply_order_id'=>$order->id,'supply_order_item_id'=>$item->id,'quantity'=>$r->quantity,'reason'=>$r->reason,'status'=>'requested']);
   return back()->with('success','Exchange request sent.'); }
+
+ private function currentVendor(): ?SupplyVendor { $id=session('supply_vendor_id'); if(!$id) return null; $v=SupplyVendor::find($id); return ($v && $v->is_active) ? $v : null; }
+ private function discountQuery(){ return SupplyProduct::with(['variation.product.primaryImage','variation.product.images','variation.inventory','category'])
+  ->join('product_variations','product_variations.id','=','supply_products.product_variation_id')
+  ->where('supply_products.is_active',true)->where('supply_products.bulk_price','>',0)
+  ->whereColumn('product_variations.selling_price','>','supply_products.bulk_price')
+  ->select('supply_products.*'); }
+ public function offers(){ app(SupplyCatalogueSync::class)->syncIfStale();
+  $products=$this->discountQuery()->orderByDesc('supply_products.id')->paginate(60);
+  return view('supply.product_list',['vendor'=>$this->currentVendor(),'products'=>$products,'title'=>'Offers','subtitle'=>'Products with a vendor bulk price below the retail price.']); }
+ public function flashSale(){ app(SupplyCatalogueSync::class)->syncIfStale();
+  $products=$this->discountQuery()->orderByRaw('(1 - supply_products.bulk_price / product_variations.selling_price) desc')->paginate(60);
+  return view('supply.product_list',['vendor'=>$this->currentVendor(),'products'=>$products,'title'=>'Flash Sale','subtitle'=>'Biggest vendor discounts first, sorted by discount percentage.']); }
+ public function coupons(){ return view('supply.coupons',['vendor'=>$this->currentVendor()]); }
+ public function categories(){ app(SupplyCatalogueSync::class)->syncIfStale();
+  $categories=SupplyCategory::where('is_active',true)->withCount(['products'=>fn($q)=>$q->where('is_active',true)])->orderBy('name')->get();
+  return view('supply.categories',['vendor'=>$this->currentVendor(),'categories'=>$categories]); }
+ public function category(SupplyCategory $category){ abort_unless($category->is_active,404); app(SupplyCatalogueSync::class)->syncIfStale();
+  $products=SupplyProduct::with(['variation.product.primaryImage','variation.product.images','variation.inventory','category'])
+   ->where('is_active',true)->where('supply_category_id',$category->id)->orderByDesc('id')->paginate(60);
+  return view('supply.product_list',['vendor'=>$this->currentVendor(),'products'=>$products,'title'=>$category->name,'subtitle'=>'Products in this category.']); }
  public function manifest(){ return response()->json(['name'=>'Upokoron Supply','short_name'=>'Upokoron Supply','start_url'=>'/','display'=>'standalone','background_color'=>'#ffffff','theme_color'=>'#ff2e1f','icons'=>[['src'=>'https://upokoron.com/brand/upokoron-icon-512.png','sizes'=>'512x512','type'=>'image/png','purpose'=>'any']]]); }
  public function serviceWorker(){ return response("self.addEventListener('fetch',e=>{});",200,['Content-Type'=>'application/javascript']); }
 }

@@ -10,6 +10,11 @@ Route::domain(config('supply.domain'))->name('supply.')->group(function(){
  Route::get('/forgot-pin',[SupplyVendorController::class,'forgotPinForm'])->name('forgot.pin');
  Route::post('/forgot-pin',[SupplyVendorController::class,'forgotPin'])->name('forgot.pin.post');
  Route::get('/guest',[SupplyVendorController::class,'guest'])->name('guest');
+ Route::get('/offers',[SupplyVendorController::class,'offers'])->name('offers');
+ Route::get('/flash-sale',[SupplyVendorController::class,'flashSale'])->name('flash');
+ Route::get('/coupons',[SupplyVendorController::class,'coupons'])->name('coupons');
+ Route::get('/categories',[SupplyVendorController::class,'categories'])->name('categories');
+ Route::get('/categories/{category}',[SupplyVendorController::class,'category'])->name('category');
  Route::get('/api/products',[SupplyVendorController::class,'guestApi'])->name('guest.api');
  Route::post('/logout',[SupplyVendorController::class,'logout'])->name('logout');
  Route::get('/manifest.json',[SupplyVendorController::class,'manifest'])->name('manifest');
