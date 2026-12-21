@@ -30,7 +30,10 @@ nav.bottom form{flex:1 1 0;min-width:0;text-align:center}
 html,body{height:auto!important;overflow-y:visible!important;overflow-x:hidden;overflow-x:clip}
 body{overscroll-behavior-y:auto}
 main{overflow-x:hidden;overflow-x:clip}
-@media(min-width:481px){body{display:block;padding:24px 0}.phone{margin:0 auto}}</style></head><body><div class="phone">
+@media(min-width:481px){body{display:block;padding:24px 0}.phone{margin:0 auto}}</style><style>/* vendor-home-design-v1: header fits mobile (profile never cut), search inline, category single-row scroll chips */
+.s-header{gap:6px;padding:10px}.s-header>details{flex:0 0 auto}.s-header summary{padding:4px}.s-logo{flex:0 1 auto;min-width:0;padding:5px 10px 5px 7px;gap:5px}.s-logo img{height:24px;max-width:118px;object-fit:contain}.s-logo b{font-size:15px}.s-right{gap:6px;flex:0 0 auto}.s-lang{font-size:11px}.s-lang span{padding:3px 6px}.s-user{padding:2px}.s-user img{width:28px;height:28px;flex:0 0 auto}
+.search-card{padding:12px}.searchbar{display:flex;gap:8px;align-items:stretch}.searchbar input{flex:1 1 auto;min-width:0;margin:0}.searchbar button{flex:0 0 auto;margin:0;padding:0 18px}
+.cat-scroll{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;padding:11px 1px 3px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.cat-scroll::-webkit-scrollbar{display:none}.cat-scroll .badge{flex:0 0 auto;display:inline-block;text-decoration:none;color:#334155;background:#eef2f7;border:1px solid #e2e8f0;padding:6px 12px;font-size:12px;font-weight:700;line-height:1.2}.cat-scroll .badge.on{background:linear-gradient(90deg,#ff2e1f,#ff7a00);color:#fff;border-color:transparent}</style></head><body><div class="phone">
 <header class="s-header">
 <details><summary aria-label="Menu"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary>
 <div class="s-menu"><a href="{{ route('supply.guest') }}">Home</a><a href="{{ route('supply.guest') }}#products">Categories</a><a href="https://upokoron.com/products">All Products</a><a href="https://upokoron.com/contact">Contact Us</a>@isset($supplyVendor)<a href="{{ route('supply.orders') }}">My Orders</a>@endisset @isset($supplyAdmin)<a href="{{ route('supply.admin.dashboard') }}">Admin Dashboard</a>@endisset</div></details>

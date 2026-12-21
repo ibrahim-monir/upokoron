@@ -1,6 +1,6 @@
 @extends('supply.layout')@section('content')
-<form method="get" class="card"><input name="q" value="{{ $q }}" placeholder="Search product / পণ্য খুঁজুন / SKU"><button>Search</button>
-<div><a class="badge" href="{{ route('supply.home') }}">All</a>@foreach($categories as $c)<a class="badge" href="{{ route('supply.home',['category'=>$c->id]) }}">{{ $c->name }}</a>@endforeach</div></form>
+<form method="get" class="card search-card"><div class="searchbar"><input name="q" value="{{ $q }}" placeholder="Search product / পণ্য খুঁজুন / SKU"><button>Search</button></div>
+<div class="cat-scroll"><a class="badge {{ empty($cat)?'on':'' }}" href="{{ route('supply.home') }}">All</a>@foreach($categories as $c)<a class="badge {{ ($cat??null)==$c->id?'on':'' }}" href="{{ route('supply.home',['category'=>$c->id]) }}">{{ $c->name }}</a>@endforeach</div></form>
 @if($lastOrder)<form method="post" action="{{ route('supply.repeat') }}">@csrf<button class="secondary">Repeat last order (#{{ $lastOrder->id }})</button></form>@endif
 <a class="promo-banner" href="#products"><img src="https://upokoron.com/banners/supply-big-deals.webp" alt="Big Deals — bulk electronics, free delivery" loading="lazy"></a>
 <a class="promo-banner" href="#products"><img src="https://upokoron.com/banners/supply-flash-sale.webp" alt="Flash Sale — top gadgets, limited stock" loading="lazy"></a>
