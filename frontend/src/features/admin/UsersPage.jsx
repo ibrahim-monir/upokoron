@@ -138,7 +138,7 @@ export default function UsersPage() {
         <EmptyState icon={Users} title="No users" />
       ) : (
         <>
-          <TableWrap>
+          <TableWrap fit>
             <thead>
               <tr>
                 <Th>Name</Th>
@@ -146,7 +146,7 @@ export default function UsersPage() {
                 <Th>Roles</Th>
                 <Th>Last seen</Th>
                 <Th>Status</Th>
-                <Th />
+                <Th className="text-right">Actions</Th>
               </tr>
             </thead>
             <tbody>
@@ -179,21 +179,23 @@ export default function UsersPage() {
                       {user.is_active ? 'Active' : 'Disabled'}
                     </Badge>
                   </Td>
-                  <Td className="text-right">
-                    <button type="button" onClick={() => setViewUser(user)} className="mr-3 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"><Eye className="h-4 w-4" />View</button>
-                    {can('users.manage') && user.id !== currentUser?.id && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`Remove ${user.name}? Their sign-in is revoked immediately.`)) {
-                            write.mutate({ method: 'delete', url: `/admin/users/${user.id}` })
-                          }
-                        }}
-                        className="text-sm font-medium text-danger-700 hover:underline"
-                      >
-                        Remove
-                      </button>
-                    )}
+                  <Td className="whitespace-nowrap text-right">
+                    <div className="inline-flex items-center justify-end gap-2">
+                      <button type="button" onClick={() => setViewUser(user)} className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-sm font-medium text-ink-700 transition hover:border-brand-300 hover:text-brand-700"><Eye className="h-4 w-4" />View</button>
+                      {can('users.manage') && user.id !== currentUser?.id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Remove ${user.name}? Their sign-in is revoked immediately.`)) {
+                              write.mutate({ method: 'delete', url: `/admin/users/${user.id}` })
+                            }
+                          }}
+                          className="inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-medium text-danger-700 transition hover:bg-danger-50"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
                   </Td>
                 </tr>
               ))}
