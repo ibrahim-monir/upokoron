@@ -215,7 +215,7 @@ function SupplyQuickEdit({ product }) {
         onBlur={() => { if (String(price) !== String(variation.supply_price ?? '')) save.mutate({ supply_price: price === '' ? null : Number(price) }) }}
         className="h-8 w-24 rounded-lg border border-slate-200 px-2 text-sm" />
       <label className="flex items-center gap-1 text-xs text-slate-600" title="Show in Supply panel">
-        <input type="checkbox" checked={variation.supply_visible ?? true}
+        <input type="checkbox" checked={variation.supply_visible ?? false}
           onChange={(e) => save.mutate({ supply_visible: e.target.checked })}
           className="h-4 w-4 rounded border-slate-300" />
         Show

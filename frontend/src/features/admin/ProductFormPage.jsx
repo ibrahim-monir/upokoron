@@ -1011,7 +1011,7 @@ export default function ProductFormPage() {
       special_ends_at: '',
       cost_price: '',
       supply_price: '',
-      supply_visible: true,
+      supply_visible: false,
 
       /* Inventory */
       is_stock_tracked: true,
@@ -1271,7 +1271,7 @@ export default function ProductFormPage() {
         variation?.supply_price ?? '',
 
       supply_visible:
-        variation?.supply_visible ?? true,
+        variation?.supply_visible ?? false,
 
       /* Inventory */
 

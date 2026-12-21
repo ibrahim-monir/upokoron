@@ -34,7 +34,7 @@ class ProductVariationResource extends JsonResource
             // must never reach the storefront.
             'cost_price' => $this->when($request->routeIs('admin.*'), fn () => $this->cost_price),
             'supply_price' => $this->when($request->routeIs('admin.*'), fn () => $this->supply_price),
-            'supply_visible' => $this->when($request->routeIs('admin.*'), fn () => (bool) ($this->supply_visible ?? true)),
+            'supply_visible' => $this->when($request->routeIs('admin.*'), fn () => (bool) ($this->supply_visible ?? false)),
 
             // What a customer actually pays. Resolved server-side; the
             // storefront never computes this itself.

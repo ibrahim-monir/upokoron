@@ -23,7 +23,7 @@ class SupplyPortalTest extends TestCase {
  protected function setUp(): void { parent::setUp();
   $this->seed(UnitSeeder::class); $this->seed(ChartOfAccountsSeeder::class); $this->seed(FiscalYearSeeder::class);
   $product=Product::factory()->create(['name'=>'কেবল Cable Test']);
-  $this->variation=$product->variations()->firstOrFail(); $this->variation->update(['sku'=>'PORTAL-1','selling_price'=>'500.00']);
+  $this->variation=$product->variations()->firstOrFail(); $this->variation->update(['sku'=>'PORTAL-1','selling_price'=>'500.00','supply_visible'=>true]);
   app(InventoryService::class)->receive($this->variation,'20','2000.00',counterAccount:'accounts_payable');
   $this->vendor=SupplyVendor::create(['shop_name'=>'Test Shop','mobile'=>'01700000001','whatsapp'=>'01700000001','pin_hash'=>Hash::make('1234'),'district'=>'Gazipur','thana'=>'Bason']);
   $this->supply=SupplyProduct::create(['product_variation_id'=>$this->variation->id,'bulk_price'=>300]);
@@ -77,6 +77,22 @@ class SupplyPortalTest extends TestCase {
   $this->call('GET','http://supply.upokoron.com/api/products')->assertOk()
    ->assertJsonPath('meta.total',1)->assertJsonPath('data.0.in_stock',true)
    ->assertJsonMissingPath('data.0.bulk_price')->assertJsonMissingPath('data.0.stock');
+ }
+ public function test_products_hidden_from_vendors_by_default_until_enabled(): void {
+  // New variations default to hidden from Supply.
+  $fresh=Product::factory()->create(['name'=>'Hidden Default']);
+  $this->assertFalse((bool)$fresh->variations()->firstOrFail()->supply_visible);
+  // Hiding everything deactivates the synced catalogue: guest API shows 0.
+  $this->variation->update(['supply_visible'=>false]);
+  $result=app(SupplyCatalogueSync::class)->sync();
+  $this->assertSame(0,$result['synced']);
+  $this->assertFalse($this->supply->fresh()->is_active);
+  $this->call('GET','http://supply.upokoron.com/api/products')->assertOk()->assertJsonPath('meta.total',0);
+  // Manually enabling brings it back on the next sync.
+  $this->variation->update(['supply_visible'=>true]);
+  app(SupplyCatalogueSync::class)->sync();
+  $this->assertTrue($this->supply->fresh()->is_active);
+  $this->call('GET','http://supply.upokoron.com/api/products')->assertOk()->assertJsonPath('meta.total',1);
  }
  public function test_price_pending_product_cannot_be_ordered(): void {
   $this->supply->update(['bulk_price'=>0]);
