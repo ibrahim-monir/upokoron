@@ -50,6 +50,11 @@ class User extends Authenticatable
         ];
     }
 
+    public function supplyVendor(): HasOne
+    {
+        return $this->hasOne(SupplyVendor::class);
+    }
+
     public function customer(): HasOne
     {
         return $this->hasOne(Customer::class);

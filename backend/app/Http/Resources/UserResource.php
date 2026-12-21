@@ -44,6 +44,7 @@ class UserResource extends JsonResource
             ),
 
             'customer' => new CustomerResource($this->whenLoaded('customer')),
+            'supply_vendor' => $this->whenLoaded('supplyVendor', fn () => $this->supplyVendor ? ['shop_name' => $this->supplyVendor->shop_name, 'district' => $this->supplyVendor->district, 'thana' => $this->supplyVendor->thana, 'is_active' => (bool) $this->supplyVendor->is_active] : null),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

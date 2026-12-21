@@ -227,6 +227,9 @@ final class Permissions
 
             // Storefront accounts. No admin permissions at all.
             'customer' => [],
+
+            // Supply vendors. No admin permissions; supply panel uses PIN.
+            'vendor' => [],
         ];
     }
 }

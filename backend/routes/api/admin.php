@@ -108,6 +108,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.access'])->group(fun
     // Publish, feature or withdraw several at once. Declared before the
     // apiResource, or {product} would swallow "bulk" as an id.
     Route::post('products/bulk', [ProductController::class, 'bulk'])->name('products.bulk');
+    Route::patch('products/{product}/supply', [ProductController::class, 'supplyQuickEdit'])->name('products.supply');
 
     /*
      * Import. Three segments, so none of these collide with

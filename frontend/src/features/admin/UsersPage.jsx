@@ -25,6 +25,7 @@ export default function UsersPage() {
   const can = useAuthStore((state) => state.can)
   const currentUser = useAuthStore((state) => state.user)
   const [page, setPage] = useState(1)
+  const [roleFilter, setRoleFilter] = useState('')
 
   /*
    * Whether the create form is open lives in the URL, not in state, so
@@ -37,7 +38,7 @@ export default function UsersPage() {
   const creating = pathname.endsWith('/new')
   const setCreating = (open) => navigate(open ? '/admin/users/new' : '/admin/users')
 
-  const query = useList('admin.users', '/admin/users', { page })
+  const query = useList('admin.users', '/admin/users', { page, role: roleFilter || undefined })
   const write = useWrite('admin.users', { onSuccess: () => navigate('/admin/users') })
 
   const roles = useQuery({
@@ -80,6 +81,15 @@ export default function UsersPage() {
             New user
           </Button>
         )}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {[['', 'All'], ['admin', 'Admin'], ['customer', 'Customer'], ['vendor', 'Vendor']].map(([value, label]) => (
+          <button key={label} type="button" onClick={() => { setRoleFilter(value); setPage(1) }}
+            className={`rounded-full px-4 py-1.5 text-sm font-medium ${roleFilter === value ? 'bg-brand-600 text-white' : 'bg-white text-ink-600 border border-ink-200'}`}>
+            {label}
+          </button>
+        ))}
       </div>
 
       {creating && (
@@ -148,6 +158,7 @@ export default function UsersPage() {
                       </span>
                       <span className="font-medium text-ink-900">{user.name}</span>
                       {user.id === currentUser?.id && <Badge tone="brand">You</Badge>}
+                      {user.supply_vendor && <span className="block text-xs text-ink-400">{user.supply_vendor.shop_name}{user.supply_vendor.district ? ` · ${user.supply_vendor.district}` : ''}</span>}
                     </div>
                   </Td>
                   <Td className="text-ink-600">

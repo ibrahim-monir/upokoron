@@ -11,6 +11,7 @@ use App\Models\SupplyVendor;
 use App\Models\User;
 use App\Services\SupplyPortal\SupplyCatalogueSync;
 use App\Services\SupplyPortal\SupplyOrderService;
+use App\Services\SupplyPortal\SupplyVendorUserLink;
 use App\Support\BangladeshAreas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,7 +42,7 @@ class SupplyAdminController extends Controller {
  private function vendorData(Request $r, ?SupplyVendor $vendor=null): array { $r->validate(['shop_name'=>'required|string|max:255','owner_name'=>'nullable|string|max:255','mobile'=>'required|string|max:30','whatsapp'=>'nullable|string|max:30','district'=>'nullable|string','thana'=>'nullable|string','address'=>'nullable|string|max:500','pin'=>($vendor?'nullable':'required').'|string|min:4|max:32']);
   return $r->only(['shop_name','owner_name','mobile','whatsapp','district','thana','address']); }
  public function vendorStore(Request $r){ $data=$this->vendorData($r); $data['mobile']=preg_replace('/\D/','',$data['mobile']); $data['whatsapp']=$data['whatsapp']?preg_replace('/\D/','',$data['whatsapp']):$data['mobile']; $data['pin_hash']=Hash::make($r->pin);
-  $vendor=SupplyVendor::create($data); session(['supply_welcome_pin_'.$vendor->id=>$r->pin]);
+  $vendor=SupplyVendor::create($data); app(SupplyVendorUserLink::class)->link($vendor); session(['supply_welcome_pin_'.$vendor->id=>$r->pin]);
   return redirect()->route('supply.admin.vendor',$vendor)->with('success','Vendor saved. Send the WhatsApp welcome message below.'); }
  public function vendorShow(SupplyVendor $vendor){ $vendor->load(['orders.items','orders.payments','exchanges.item']); $pin=session('supply_welcome_pin_'.$vendor->id); $wa=null;
   if($pin){ $msg="Assalamu Alaikum {$vendor->shop_name}, welcome to Upokoron Supply.\nOrder here: https://supply.upokoron.com\nLogin mobile: {$vendor->mobile}\nPIN: {$pin}\nDelivery is always free. For help call 01928835756.";
@@ -49,7 +50,7 @@ class SupplyAdminController extends Controller {
   return view('supply.admin_vendor',['vendor'=>$vendor,'waLink'=>$wa,'products'=>SupplyProduct::with(['variation.product','variation.inventory'])->where('is_active',true)->orderByDesc('id')->get()]); }
  public function vendorUpdate(Request $r, SupplyVendor $vendor){ $data=$this->vendorData($r,$vendor); $data['mobile']=preg_replace('/\D/','',$data['mobile']); $data['whatsapp']=$data['whatsapp']?preg_replace('/\D/','',$data['whatsapp']):$data['mobile'];
   if($r->filled('pin')){ $data['pin_hash']=Hash::make($r->pin); session(['supply_welcome_pin_'.$vendor->id=>$r->pin]); }
-  $data['is_active']=$r->boolean('is_active',true); $vendor->update($data); return redirect()->route('supply.admin.vendor',$vendor)->with('success','Vendor updated.'); }
+  $data['is_active']=$r->boolean('is_active',true); $vendor->update($data); app(SupplyVendorUserLink::class)->link($vendor); return redirect()->route('supply.admin.vendor',$vendor)->with('success','Vendor updated.'); }
  // Products & categories
  public function products(Request $r){ app(SupplyCatalogueSync::class)->syncIfStale(); $q=trim((string)$r->query('q','')); $filter=$r->query('filter');
   $supply=SupplyProduct::with(['variation.product.primaryImage','variation.inventory','category'])

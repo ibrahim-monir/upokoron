@@ -103,6 +103,15 @@ class ProductController extends Controller
             ->when($request->boolean('featured'), fn ($q) => $q->where('is_featured', true))
             ->when($request->boolean('trashed'), fn ($q) => $q->onlyTrashed())
             ->when($request->filled('stock'), fn ($q) => $this->filterByStock($q, $request->string('stock')->value()))
+            ->when($request->filled('supply'), function ($q) use ($request): void {
+                match ($request->string('supply')->value()) {
+                    'not_set' => $q->whereHas('variations', fn ($v) => $v->where(fn ($w) => $w->whereNull('supply_price')->orWhere('supply_price', '<=', 0))),
+                    'set' => $q->whereHas('variations', fn ($v) => $v->where('supply_price', '>', 0)),
+                    'visible' => $q->whereHas('variations', fn ($v) => $v->where('supply_visible', true)),
+                    'hidden' => $q->whereHas('variations', fn ($v) => $v->where('supply_visible', false)),
+                    default => null,
+                };
+            })
             ->latest('id')
             ->paginate($request->integer('per_page', 20));
 
@@ -159,7 +168,7 @@ class ProductController extends Controller
     public function bulk(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'action' => ['required', Rule::in(['status', 'feature', 'unfeature', 'delete'])],
+            'action' => ['required', Rule::in(['status', 'feature', 'unfeature', 'delete', 'supply_enable', 'supply_disable'])],
             'ids' => ['required', 'array', 'min:1', 'max:200'],
             'ids.*' => ['integer'],
             'status' => ['required_if:action,status', Rule::in(ProductStatus::values())],
@@ -178,6 +187,8 @@ class ProductController extends Controller
                 match ($data['action']) {
                     'status' => $product->update(['status' => $data['status']]),
                     'feature' => $product->update(['is_featured' => true]),
+                    'supply_enable' => $product->variations()->update(['supply_visible' => true]),
+                    'supply_disable' => $product->variations()->update(['supply_visible' => false]),
                     'unfeature' => $product->update(['is_featured' => false]),
 
                     // Soft delete. A product that has been sold is referenced
@@ -196,11 +207,33 @@ class ProductController extends Controller
             'message' => match ($data['action']) {
                 'status' => "{$affected} product(s) set to ".ProductStatus::from($data['status'])->label().'.',
                 'feature' => "{$affected} product(s) featured.",
+                'supply_enable' => "{$affected} product(s) shown in Supply panel.",
+                'supply_disable' => "{$affected} product(s) hidden from Supply panel.",
                 'unfeature' => "{$affected} product(s) no longer featured.",
                 'delete' => "{$affected} product(s) removed.",
             },
             'affected' => $affected,
         ]);
+    }
+
+    public function supplyQuickEdit(Request $request, Product $product): JsonResponse
+    {
+        abort_unless($request->user()?->can('products.update'), 403);
+        $data = $request->validate([
+            'supply_price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'supply_visible' => ['sometimes', 'boolean'],
+        ]);
+        $update = [];
+        if (array_key_exists('supply_price', $data)) {
+            $update['supply_price'] = ($data['supply_price'] === null || (float) $data['supply_price'] <= 0) ? null : $data['supply_price'];
+        }
+        if (array_key_exists('supply_visible', $data)) {
+            $update['supply_visible'] = (bool) $data['supply_visible'];
+        }
+        if ($update) {
+            $product->variations()->update($update);
+        }
+        return response()->json(['message' => 'Supply settings updated.']);
     }
 
     public function store(StoreProductRequest $request): JsonResponse

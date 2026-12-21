@@ -197,6 +197,33 @@ function VariationStockRows({ product, colSpan, canAdjust, onAdjust, onHistory }
    Page
 ------------------------------------------------------- */
 
+function SupplyQuickEdit({ product }) {
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const variation = product.default_variation ?? {}
+  const [price, setPrice] = useState(variation.supply_price ?? '')
+  const save = useMutation({
+    mutationFn: async (payload) => (await api.patch(`/admin/products/${product.id}/supply`, payload)).data,
+    onSuccess: (data) => { toast.success(data.message); queryClient.invalidateQueries({ queryKey: ['admin.products'] }) },
+    onError: (error) => toast.error(error?.message ?? 'That did not work.'),
+  })
+  return (
+    <div className="flex items-center gap-1.5">
+      <input type="number" min="0" step="any" value={price} placeholder="Not set"
+        aria-label={`Supply vendor price for ${product.name}`}
+        onChange={(e) => setPrice(e.target.value)}
+        onBlur={() => { if (String(price) !== String(variation.supply_price ?? '')) save.mutate({ supply_price: price === '' ? null : Number(price) }) }}
+        className="h-8 w-24 rounded-lg border border-slate-200 px-2 text-sm" />
+      <label className="flex items-center gap-1 text-xs text-slate-600" title="Show in Supply panel">
+        <input type="checkbox" checked={variation.supply_visible ?? true}
+          onChange={(e) => save.mutate({ supply_visible: e.target.checked })}
+          className="h-4 w-4 rounded border-slate-300" />
+        Show
+      </label>
+    </div>
+  )
+}
+
 export default function ProductsPage() {
   const can = useAuthStore((state) => state.can)
   const navigate = useNavigate()
@@ -224,6 +251,7 @@ export default function ProductsPage() {
     status: params.get('status') || undefined,
     category_id: params.get('category_id') || undefined,
     stock: params.get('stock') || undefined,
+    supply: params.get('supply') || undefined,
     page: Number(params.get('page') ?? 1),
   })
 
@@ -519,6 +547,19 @@ export default function ProductsPage() {
             </Select>
 
             <Select
+              value={params.get('supply') ?? ''}
+              onChange={(event) => update({ supply: event.target.value })}
+              aria-label="Filter by supply"
+              className="h-10 w-44"
+            >
+              <option value="">All supply</option>
+              <option value="not_set">Supply price not set</option>
+              <option value="set">Supply price set</option>
+              <option value="visible">Shown in Supply</option>
+              <option value="hidden">Hidden from Supply</option>
+            </Select>
+
+            <Select
               value={params.get('stock') ?? ''}
               onChange={(event) => update({ stock: event.target.value })}
               aria-label="Filter by stock"
@@ -593,6 +634,14 @@ export default function ProductsPage() {
                   onClick={() => runBulk({ action: 'feature' })}
                 >
                   Feature
+                </Button>
+                <Button size="sm" variant="secondary" loading={bulk.isPending}
+                  onClick={() => runBulk({ action: 'supply_enable' })}>
+                  Show in Supply
+                </Button>
+                <Button size="sm" variant="secondary" loading={bulk.isPending}
+                  onClick={() => runBulk({ action: 'supply_disable' })}>
+                  Hide from Supply
                 </Button>
               </>
             )}
@@ -673,6 +722,7 @@ export default function ProductsPage() {
                 <Th className="w-[12%]">SKU</Th>
                 {seesStock && <Th className="w-[11%]">Stock</Th>}
                 <Th numeric className="w-[8%]">Price</Th>
+                <Th className="w-[16%]">Supply vendor price</Th>
                 <Th numeric className="w-[10%]">Cost / Profit</Th>
                 <Th className="w-[13%]">Categories</Th>
                 <Th className="w-[8%]">Brand</Th>
@@ -861,6 +911,8 @@ export default function ProductsPage() {
                           {money(product.default_variation?.selling_price ?? 0)}
                         </span>
                       </Td>
+
+                      <Td><SupplyQuickEdit product={product} /></Td>
 
                       <Td numeric>
                         <CostProfit

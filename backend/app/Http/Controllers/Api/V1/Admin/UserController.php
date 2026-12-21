@@ -21,14 +21,21 @@ class UserController extends Controller
         $this->authorize('viewAny', User::class);
 
         $users = User::query()
-            ->with('roles')
+            ->with(['roles', 'supplyVendor'])
             ->when($request->filled('search'), function ($query) use ($request): void {
                 $term = '%'.$request->string('search')->value().'%';
                 $query->where(fn ($q) => $q->where('name', 'like', $term)
                     ->orWhere('email', 'like', $term)
                     ->orWhere('phone', 'like', $term));
             })
-            ->when($request->filled('role'), fn ($q) => $q->role($request->string('role')->value()))
+            ->when($request->filled('role'), function ($q) use ($request): void {
+                $role = $request->string('role')->value();
+                if ($role === 'admin') {
+                    $q->whereHas('roles.permissions', fn ($p) => $p->where('name', 'admin.access'));
+                } else {
+                    $q->role($role);
+                }
+            })
             ->when($request->filled('is_active'), fn ($q) => $q->where('is_active', $request->boolean('is_active')))
             ->when($request->boolean('trashed'), fn ($q) => $q->onlyTrashed())
             ->latest('id')
