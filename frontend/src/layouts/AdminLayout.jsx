@@ -7,8 +7,10 @@ import {
   Boxes,
   ChevronDown,
   CreditCard,
+  ExternalLink,
   FileText,
   Gift,
+  Globe,
   HelpCircle,
   Image as ImageIcon,
   Layers,
@@ -40,6 +42,11 @@ import { get } from '../lib/api'
 import { cx, initials } from '../lib/format'
 import { useAuthStore } from '../stores/authStore'
 import { useToast } from '../components/ui'
+
+const QUICK_LINKS = [
+  { href: 'https://upokoron.com', icon: Globe, label: 'Visit Website' },
+  { href: 'https://supply.upokoron.com/admin', icon: Truck, label: 'Supply Panel' },
+]
 
 const SECTIONS = [
   {
@@ -477,6 +484,31 @@ function Sidebar({ onNavigate }) {
 
   return (
     <nav className="space-y-3 px-3 py-4">
+      <div className="space-y-1 border-b border-navy-800/70 pb-3">
+        <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+          Quick links
+        </p>
+        {QUICK_LINKS.map((link) => {
+          const Icon = link.icon
+          return (
+            <a
+              key={link.href}
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={onNavigate}
+              className="group flex h-10 items-center gap-3 rounded-lg px-3 text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+            >
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-slate-400 group-hover:text-white">
+                <Icon className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{link.label}</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-500 group-hover:text-white" />
+            </a>
+          )
+        })}
+      </div>
+
       {sections.map((section, index) => (
         <NavSection
           key={section.label ?? `primary-${index}`}
@@ -597,12 +629,24 @@ export function AdminLayout() {
             <Menu className="h-5 w-5" />
           </button>
 
-          <NavLink
-            to="/"
-            className="hidden text-xs font-semibold text-slate-500 transition hover:text-brand-600 sm:block"
-          >
-            View storefront
-          </NavLink>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {QUICK_LINKS.map((link) => {
+              const Icon = link.icon
+              return (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 transition hover:border-brand-200 hover:text-brand-600 sm:px-3"
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="whitespace-nowrap">{link.label}</span>
+                  <ExternalLink className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
+                </a>
+              )
+            })}
+          </div>
 
           <div className="ml-auto relative">
             <button
