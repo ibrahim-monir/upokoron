@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\Shop\RewardController;
 use App\Http\Controllers\Api\V1\Shop\RewardInfoController;
 use App\Http\Controllers\Api\V1\Shop\ReviewController;
 use App\Http\Controllers\Api\V1\Shop\ShippingController;
+use App\Http\Controllers\Api\V1\Shop\TradeController;
 use App\Models\PaymentMethod;
 use Illuminate\Support\Facades\Route;
 
@@ -204,6 +205,13 @@ Route::post('orders/{number}/returns', [CheckoutController::class, 'requestRetur
 Route::post('orders/{number}/payment-reference', [CheckoutController::class, 'submitPaymentReference'])
     ->name('orders.payment-reference');
 
+// Wholesale / reseller applications. Public like contact, throttled alike;
+// approval is what turns the account into a trade account.
+Route::post('trade/{type}/apply', [TradeController::class, 'apply'])
+    ->whereIn('type', ['wholesale', 'reseller'])
+    ->middleware('throttle:contact')
+    ->name('trade.apply');
+
 Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
     Route::post('auth/logout', [LoginController::class, 'destroy'])
         ->name('auth.logout');
@@ -235,6 +243,19 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
 
     Route::put('auth/password', [PasswordController::class, 'update'])
         ->name('auth.password.update');
+
+    // Wholesale / reseller account area. Channel prices inside are gated
+    // on the approved role in the controller.
+    Route::get('trade/me', [TradeController::class, 'me'])->name('trade.me');
+    Route::get('trade/{type}/catalog', [TradeController::class, 'catalog'])
+        ->whereIn('type', ['wholesale', 'reseller'])->name('trade.catalog');
+    Route::post('trade/orders', [TradeController::class, 'storeOrder'])->name('trade.orders.store');
+    Route::get('trade/orders', [TradeController::class, 'myOrders'])->name('trade.orders.index');
+    Route::post('trade/orders/{order}/cancel', [TradeController::class, 'cancelOrder'])->name('trade.orders.cancel');
+    Route::get('trade/orders/{order}/reorder', [TradeController::class, 'reorder'])->name('trade.orders.reorder');
+    Route::get('trade/earnings', [TradeController::class, 'earnings'])->name('trade.earnings');
+    Route::get('trade/withdrawals', [TradeController::class, 'withdrawals'])->name('trade.withdrawals.index');
+    Route::post('trade/withdrawals', [TradeController::class, 'storeWithdrawal'])->name('trade.withdrawals.store');
 
     // The customer's own review of a product they bought.
     Route::get('products/{product:slug}/reviews/mine', [ReviewController::class, 'mine'])

@@ -35,6 +35,13 @@ class ProductVariationResource extends JsonResource
             'cost_price' => $this->when($request->routeIs('admin.*'), fn () => $this->cost_price),
             'supply_price' => $this->when($request->routeIs('admin.*'), fn () => $this->supply_price),
             'supply_visible' => $this->when($request->routeIs('admin.*'), fn () => (bool) ($this->supply_visible ?? false)),
+            // Trade pricing: admin only here; approved trade accounts get
+            // their own channel price from the trade catalog endpoint.
+            'wholesale_price' => $this->when($request->routeIs('admin.*'), fn () => $this->wholesale_price),
+            'reseller_price' => $this->when($request->routeIs('admin.*'), fn () => $this->reseller_price),
+            'min_selling_price' => $this->when($request->routeIs('admin.*'), fn () => $this->min_selling_price),
+            'max_selling_price' => $this->when($request->routeIs('admin.*'), fn () => $this->max_selling_price),
+            'moq' => $this->when($request->routeIs('admin.*'), fn () => (int) ($this->moq ?? 5)),
 
             // What a customer actually pays. Resolved server-side; the
             // storefront never computes this itself.

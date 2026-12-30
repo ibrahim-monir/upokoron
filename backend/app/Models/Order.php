@@ -56,6 +56,7 @@ class Order extends Model
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'returned_at' => 'datetime',
+            'payment_verified_at' => 'datetime',
         ];
     }
 
@@ -77,6 +78,11 @@ class Order extends Model
     public function returns(): HasMany
     {
         return $this->hasMany(OrderReturn::class)->orderBy('id');
+    }
+
+    public function reseller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reseller_id');
     }
 
     public function customer(): BelongsTo

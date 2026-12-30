@@ -39,6 +39,7 @@ import { AccountPage } from '../features/auth/AccountPage'
 import { AdminLoginPage } from '../features/auth/AdminLoginPage'
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
+import { BulkOrderPage, TradeDashboardPage, TradeLandingPage, TradeRegisterPage } from '../features/trade/TradePages'
 
 /*
  * The whole admin panel is lazy. A customer browsing the shop should never
@@ -91,6 +92,19 @@ export const router = createBrowserRouter([
       { path: 'cart', element: <CartPage /> },
       { path: 'wishlist', element: <WishlistPage /> },
       { path: 'rewards', element: <RewardsPage /> },
+      { path: 'wholesale', element: <TradeLandingPage type="wholesale" /> },
+      { path: 'become-a-reseller', element: <TradeLandingPage type="reseller" /> },
+      { path: 'bulk-order', element: <BulkOrderPage /> },
+      { path: 'wholesale/register', element: <TradeRegisterPage type="wholesale" /> },
+      { path: 'reseller/register', element: <TradeRegisterPage type="reseller" /> },
+      {
+        path: 'wholesale/dashboard',
+        element: (<RequireAuth><TradeDashboardPage type="wholesale" /></RequireAuth>),
+      },
+      {
+        path: 'reseller',
+        element: (<RequireAuth><TradeDashboardPage type="reseller" /></RequireAuth>),
+      },
       { path: 'checkout', element: <CheckoutPage /> },
 
       // A single order is public, because a guest who has just bought
@@ -298,6 +312,10 @@ export const router = createBrowserRouter([
       {
         path: 'rewards',
         element: guarded('rewards.view', lazyAdmin(() => import('../features/admin/RewardsPage'))),
+      },
+      {
+        path: 'trade',
+        element: guarded('trade.view', lazyAdmin(() => import('../features/admin/TradePage'))),
       },
 
       /*

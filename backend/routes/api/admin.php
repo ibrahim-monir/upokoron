@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\V1\Admin\SettingController;
 use App\Http\Controllers\Api\V1\Admin\ShippingClassController;
 use App\Http\Controllers\Api\V1\Admin\ShippingZoneController;
 use App\Http\Controllers\Api\V1\Admin\SitemapController;
+use App\Http\Controllers\Api\V1\Admin\TradeController;
 use App\Http\Controllers\Api\V1\Admin\UnitController;
 use App\Http\Controllers\Api\V1\Admin\UserController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
@@ -313,4 +314,23 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.access'])->group(fun
     Route::get('rewards/customers/{customer}/history', [RewardController::class, 'history'])
         ->name('rewards.customers.history');
     Route::post('rewards/adjustments', [RewardController::class, 'adjust'])->name('rewards.adjustments');
+
+    // Wholesale / reseller back office.
+    Route::middleware('permission:trade.view')->group(function (): void {
+        Route::get('trade/applications', [TradeController::class, 'applications'])->name('trade.applications');
+        Route::get('trade/members', [TradeController::class, 'members'])->name('trade.members');
+        Route::get('trade/report', [TradeController::class, 'report'])->name('trade.report');
+        Route::get('trade/price-tiers', [TradeController::class, 'tiers'])->name('trade.tiers.index');
+        Route::get('trade/withdrawals', [TradeController::class, 'withdrawals'])->name('trade.withdrawals');
+    });
+    Route::middleware('permission:trade.manage')->group(function (): void {
+        Route::post('trade/applications/{application}/review', [TradeController::class, 'reviewApplication'])->name('trade.applications.review');
+        Route::post('trade/price-tiers', [TradeController::class, 'storeTier'])->name('trade.tiers.store');
+        Route::put('trade/price-tiers/{tier}', [TradeController::class, 'updateTier'])->name('trade.tiers.update');
+        Route::delete('trade/price-tiers/{tier}', [TradeController::class, 'destroyTier'])->name('trade.tiers.destroy');
+        Route::post('trade/orders/{order}/verify-payment', [TradeController::class, 'verifyOrderPayment'])->name('trade.orders.verify-payment');
+        Route::post('trade/earnings/{earning}/reverse', [TradeController::class, 'reverseEarning'])->name('trade.earnings.reverse');
+    });
+    Route::post('trade/withdrawals/{withdrawal}/review', [TradeController::class, 'reviewWithdrawal'])
+        ->middleware('permission:trade.payout')->name('trade.withdrawals.review');
 });

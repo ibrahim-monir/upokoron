@@ -167,6 +167,24 @@ const schema = z
       ])
       .optional(),
 
+    wholesale_price: z
+      .union([z.literal(''), z.coerce.number().min(0)])
+      .optional(),
+
+    reseller_price: z
+      .union([z.literal(''), z.coerce.number().min(0)])
+      .optional(),
+
+    min_selling_price: z
+      .union([z.literal(''), z.coerce.number().min(0)])
+      .optional(),
+
+    max_selling_price: z
+      .union([z.literal(''), z.coerce.number().min(0)])
+      .optional(),
+
+    moq: z.union([z.literal(''), z.coerce.number().int().min(1)]).optional(),
+
     supply_visible: z.boolean().optional(),
 
     /* Inventory */
@@ -1012,6 +1030,11 @@ export default function ProductFormPage() {
       cost_price: '',
       supply_price: '',
       supply_visible: false,
+      wholesale_price: '',
+      reseller_price: '',
+      min_selling_price: '',
+      max_selling_price: '',
+      moq: 5,
 
       /* Inventory */
       is_stock_tracked: true,
@@ -1272,6 +1295,11 @@ export default function ProductFormPage() {
 
       supply_visible:
         variation?.supply_visible ?? false,
+      wholesale_price: variation?.wholesale_price ?? '',
+      reseller_price: variation?.reseller_price ?? '',
+      min_selling_price: variation?.min_selling_price ?? '',
+      max_selling_price: variation?.max_selling_price ?? '',
+      moq: variation?.moq ?? 5,
 
       /* Inventory */
 
@@ -2340,6 +2368,22 @@ export default function ProductFormPage() {
                     error={errors.supply_price?.message}
                     {...register('supply_price')}
                   />
+                </div>
+
+                <div className="grid gap-5 md:grid-cols-3">
+                  <Field label="Wholesale Price" type="number" step="0.01" min="0" placeholder="0.00"
+                    hint="Approved wholesalers only. Blank = not offered."
+                    error={errors.wholesale_price?.message} {...register('wholesale_price')} />
+                  <Field label="Reseller Price" type="number" step="0.01" min="0" placeholder="0.00"
+                    hint="Approved resellers only. Blank = not offered."
+                    error={errors.reseller_price?.message} {...register('reseller_price')} />
+                  <Field label="MOQ (wholesale)" type="number" step="1" min="1" placeholder="5"
+                    hint="Minimum quantity per wholesale line."
+                    error={errors.moq?.message} {...register('moq')} />
+                  <Field label="Min Selling Price (reseller)" type="number" step="0.01" min="0" placeholder="Reseller price"
+                    error={errors.min_selling_price?.message} {...register('min_selling_price')} />
+                  <Field label="Max Selling Price (reseller)" type="number" step="0.01" min="0" placeholder="2x reseller price"
+                    error={errors.max_selling_price?.message} {...register('max_selling_price')} />
                 </div>
 
                 <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-ink-200 px-4 py-3">

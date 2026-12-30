@@ -50,3 +50,7 @@ Schedule::command('accounting:check')
 // anything a request triggers.
 Schedule::command('rewards:process')
     ->dailyAt('00:30');
+
+// Reseller earnings become withdrawable after the 7-day hold + verified
+// payment; the wallet screen also promotes on-read as a backstop.
+Schedule::command('trade:promote-earnings')->hourly()->withoutOverlapping();

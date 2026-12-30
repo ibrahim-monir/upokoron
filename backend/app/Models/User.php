@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Models\Concerns\Auditable;
 use App\Notifications\QueuedResetPassword;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -53,6 +54,11 @@ class User extends Authenticatable
     public function supplyVendor(): HasOne
     {
         return $this->hasOne(SupplyVendor::class);
+    }
+
+    public function tradeApplications(): HasMany
+    {
+        return $this->hasMany(TradeApplication::class);
     }
 
     public function customer(): HasOne

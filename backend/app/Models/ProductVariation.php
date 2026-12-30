@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -26,6 +27,7 @@ class ProductVariation extends Model
     protected $fillable = [
         'product_id', 'sku', 'barcode', 'name',
         'selling_price', 'compare_at_price', 'cost_price', 'supply_price', 'supply_visible',
+        'wholesale_price', 'reseller_price', 'min_selling_price', 'max_selling_price', 'moq',
         'special_price', 'special_starts_at', 'special_ends_at',
         'weight', 'image_id', 'is_default', 'is_active', 'position',
     ];
@@ -38,6 +40,11 @@ class ProductVariation extends Model
             'cost_price' => 'decimal:2',
             'supply_price' => 'decimal:2',
             'supply_visible' => 'boolean',
+            'wholesale_price' => 'decimal:2',
+            'reseller_price' => 'decimal:2',
+            'min_selling_price' => 'decimal:2',
+            'max_selling_price' => 'decimal:2',
+            'moq' => 'integer',
             'special_price' => 'decimal:2',
             'special_starts_at' => 'datetime',
             'special_ends_at' => 'datetime',
@@ -62,6 +69,11 @@ class ProductVariation extends Model
     {
         return $this->belongsToMany(AttributeValue::class, 'product_variation_values')
             ->withPivot('attribute_id');
+    }
+
+    public function priceTiers(): HasMany
+    {
+        return $this->hasMany(ProductPriceTier::class);
     }
 
     public function inventory(): HasOne

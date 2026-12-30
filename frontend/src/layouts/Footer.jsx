@@ -179,6 +179,18 @@ export function Footer({ settings }) {
                   {t('footer.newArrivals')}
                 </FooterLink>
 
+                <FooterLink to="/wholesale">
+                  {t('footer.wholesale')}
+                </FooterLink>
+
+                <FooterLink to="/become-a-reseller">
+                  {t('footer.becomeReseller')}
+                </FooterLink>
+
+                <FooterLink to="/bulk-order">
+                  {t('footer.bulkOrder')}
+                </FooterLink>
+
                 <FooterLink to="/contact">
                   {t('footer.contactUs')}
                 </FooterLink>

@@ -33,6 +33,8 @@ class OrderItem extends Model
             'unit_cost' => 'decimal:6',
             'total_cost' => 'decimal:2',
             'quantity_returned' => 'decimal:3',
+            'reseller_base_price' => 'decimal:2',
+            'customer_selling_price' => 'decimal:2',
         ];
     }
 

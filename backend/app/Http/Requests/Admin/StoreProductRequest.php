@@ -92,6 +92,11 @@ class StoreProductRequest extends FormRequest
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'supply_price' => ['nullable', 'numeric', 'min:0'],
             'supply_visible' => ['nullable', 'boolean'],
+            'wholesale_price' => ['nullable', 'numeric', 'min:0'],
+            'reseller_price' => ['nullable', 'numeric', 'min:0'],
+            'min_selling_price' => ['nullable', 'numeric', 'min:0'],
+            'max_selling_price' => ['nullable', 'numeric', 'min:0'],
+            'moq' => ['nullable', 'integer', 'min:1', 'max:100000'],
 
             // Variable products: attribute_id => [attribute_value_id, ...]
             'attributes' => ['required_if:type,variable', 'array'],
@@ -111,6 +116,11 @@ class StoreProductRequest extends FormRequest
             'variations.*.cost_price' => ['nullable', 'numeric', 'min:0'],
             'variations.*.supply_price' => ['nullable', 'numeric', 'min:0'],
             'variations.*.supply_visible' => ['nullable', 'boolean'],
+            'variations.*.wholesale_price' => ['nullable', 'numeric', 'min:0'],
+            'variations.*.reseller_price' => ['nullable', 'numeric', 'min:0'],
+            'variations.*.min_selling_price' => ['nullable', 'numeric', 'min:0'],
+            'variations.*.max_selling_price' => ['nullable', 'numeric', 'min:0'],
+            'variations.*.moq' => ['nullable', 'integer', 'min:1', 'max:100000'],
         ];
     }
 

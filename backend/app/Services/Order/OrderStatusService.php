@@ -108,6 +108,20 @@ class OrderStatusService
                 ...$this->timestampFor($to),
             ])->save();
 
+            // Reseller earning lifecycle rides the same transition: pending
+            // on delivery, reversed if the parcel comes back or is called off.
+            if (($order->order_type ?? 'retail') === 'reseller_dropship') {
+                $wallet = app(\App\Services\Trade\WalletService::class);
+                if ($to === OrderStatus::Delivered) {
+                    $wallet->recordEarningForOrder($order->load('items'));
+                } elseif (in_array($to, [OrderStatus::Returned, OrderStatus::Cancelled], true)) {
+                    $earning = \App\Models\ResellerEarning::where('order_id', $order->id)->first();
+                    if ($earning !== null) {
+                        $wallet->reverseEarning($earning, 'Order '.$to->value, $by);
+                    }
+                }
+            }
+
             $history = new OrderStatusHistory;
 
             $history->forceFill([

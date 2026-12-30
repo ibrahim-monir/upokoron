@@ -85,6 +85,11 @@ final class Permissions
                 'affiliate.manage' => 'Manage affiliates',
                 'affiliate.payout' => 'Pay affiliate commissions',
             ],
+            'Trade' => [
+                'trade.view' => 'View wholesale/reseller applications and reports',
+                'trade.manage' => 'Approve/suspend wholesalers and resellers, manage price tiers',
+                'trade.payout' => 'Approve and pay reseller withdrawals',
+            ],
             'Reviews' => [
                 'reviews.view' => 'View product reviews',
                 'reviews.moderate' => 'Approve, reject or delete reviews',
@@ -174,7 +179,7 @@ final class Permissions
                 'reviews.view', 'reviews.moderate',
                 'questions.view', 'questions.answer',
                 'contact.view', 'contact.manage', 'faqs.manage',
-                'chat.view', 'chat.reply',
+                'chat.view', 'chat.reply', 'trade.view', 'trade.manage',
                 'expenses.view', 'expenses.manage',
                 'reports.sales', 'reports.inventory',
                 'shipping.manage', 'payments.manage',
@@ -194,7 +199,7 @@ final class Permissions
                 'expenses.view', 'expenses.manage',
                 'incomes.view', 'incomes.manage',
                 'accounting.view', 'accounting.post', 'accounts.manage',
-                'affiliate.view', 'affiliate.payout',
+                'affiliate.view', 'affiliate.payout', 'trade.view', 'trade.payout',
                 'reports.sales', 'reports.inventory', 'reports.financial',
                 'audit.view',
             ],
@@ -230,6 +235,11 @@ final class Permissions
 
             // Supply vendors. No admin permissions; supply panel uses PIN.
             'vendor' => [],
+
+            // Main-site trade accounts. No admin permissions; approval is
+            // what grants the role, pending applicants stay plain customers.
+            'wholesale_customer' => [],
+            'reseller' => [],
         ];
     }
 }

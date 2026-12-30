@@ -553,6 +553,12 @@ function ClassicHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) {
           >
             {t('header.offers')}
           </NavLink>
+          <NavLink to="/wholesale" className="whitespace-nowrap text-sm font-semibold text-header-muted hover:text-header-ink">
+            {t('header.wholesale')}
+          </NavLink>
+          <NavLink to="/become-a-reseller" className="whitespace-nowrap text-sm font-semibold text-header-muted hover:text-header-ink">
+            {t('header.becomeReseller')}
+          </NavLink>
           <NavLink to="/contact" className="whitespace-nowrap text-sm font-semibold text-header-muted hover:text-header-ink">
             {t('header.contact')}
           </NavLink>
@@ -606,6 +612,12 @@ function ClassicHeader({ settings, cartCount, user, menuOpen, setMenuOpen }) {
               onClick={() => setMenuOpen(false)}
             >
               {t('header.offers')}
+            </NavLink>
+            <NavLink to="/wholesale" className="text-sm font-medium text-header-ink" onClick={() => setMenuOpen(false)}>
+              {t('header.wholesale')}
+            </NavLink>
+            <NavLink to="/become-a-reseller" className="text-sm font-medium text-header-ink" onClick={() => setMenuOpen(false)}>
+              {t('header.becomeReseller')}
             </NavLink>
             <NavLink to="/contact" className="text-sm font-medium text-header-ink" onClick={() => setMenuOpen(false)}>
               {t('header.contact')}
