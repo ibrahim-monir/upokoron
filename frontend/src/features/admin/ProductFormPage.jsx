@@ -187,6 +187,8 @@ const schema = z
 
     supply_visible: z.boolean().optional(),
 
+    reseller_available: z.boolean().optional(),
+
     /* Inventory */
     is_stock_tracked: z.boolean(),
 
@@ -1030,6 +1032,7 @@ export default function ProductFormPage() {
       cost_price: '',
       supply_price: '',
       supply_visible: false,
+      reseller_available: true,
       wholesale_price: '',
       reseller_price: '',
       min_selling_price: '',
@@ -1295,6 +1298,8 @@ export default function ProductFormPage() {
 
       supply_visible:
         variation?.supply_visible ?? false,
+      reseller_available:
+        variation?.reseller_available ?? true,
       wholesale_price: variation?.wholesale_price ?? '',
       reseller_price: variation?.reseller_price ?? '',
       min_selling_price: variation?.min_selling_price ?? '',
@@ -2395,6 +2400,18 @@ export default function ProductFormPage() {
                   <span>
                     <span className="block text-sm font-semibold">Show in Supply Panel</span>
                     <span className="block text-xs text-ink-500">Off hole product supply guest/vendor panel-e show hobe na.</span>
+                  </span>
+                </label>
+
+                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-ink-200 px-4 py-3">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 rounded border-ink-300"
+                    {...register('reseller_available')}
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold">Available for Resellers</span>
+                    <span className="block text-xs text-ink-500">Off hole product reseller catalog-e show hobe na, reseller order-o korte parbe na. Reseller price thakleo.</span>
                   </span>
                 </label>
 

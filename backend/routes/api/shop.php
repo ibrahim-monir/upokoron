@@ -12,12 +12,14 @@ use App\Http\Controllers\Api\V1\Shop\BannerController;
 use App\Http\Controllers\Api\V1\Shop\CartController;
 use App\Http\Controllers\Api\V1\Shop\CategoryController;
 use App\Http\Controllers\Api\V1\Shop\CheckoutController;
+use App\Http\Controllers\Api\V1\Shop\ContactController;
 use App\Http\Controllers\Api\V1\Shop\CustomerPaymentMethodController;
+use App\Http\Controllers\Api\V1\Shop\FaqController;
 use App\Http\Controllers\Api\V1\Shop\ProductController;
 use App\Http\Controllers\Api\V1\Shop\QuestionController;
+use App\Http\Controllers\Api\V1\Shop\ReviewController;
 use App\Http\Controllers\Api\V1\Shop\RewardController;
 use App\Http\Controllers\Api\V1\Shop\RewardInfoController;
-use App\Http\Controllers\Api\V1\Shop\ReviewController;
 use App\Http\Controllers\Api\V1\Shop\ShippingController;
 use App\Http\Controllers\Api\V1\Shop\TradeController;
 use App\Models\PaymentMethod;
@@ -61,11 +63,11 @@ Route::post('rewards/balance', [RewardInfoController::class, 'balanceByPhone'])
 Route::get('product-filters', [ProductController::class, 'filters'])
     ->name('product-filters');
 
-Route::get('faqs', [\App\Http\Controllers\Api\V1\Shop\FaqController::class, 'index'])
+Route::get('faqs', [FaqController::class, 'index'])
     ->name('faqs');
 
 // Open to anyone, hence its own tight limiter.
-Route::post('contact', [\App\Http\Controllers\Api\V1\Shop\ContactController::class, 'store'])
+Route::post('contact', [ContactController::class, 'store'])
     ->middleware('throttle:contact')
     ->name('contact.store');
 
@@ -255,11 +257,25 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
         ->whereIn('type', ['wholesale', 'reseller'])->name('trade.profile.update');
     Route::post('trade/orders', [TradeController::class, 'storeOrder'])->name('trade.orders.store');
     Route::get('trade/orders', [TradeController::class, 'myOrders'])->name('trade.orders.index');
+    Route::get('trade/orders/{order}', [TradeController::class, 'showOrder'])->name('trade.orders.show');
     Route::post('trade/orders/{order}/cancel', [TradeController::class, 'cancelOrder'])->name('trade.orders.cancel');
     Route::get('trade/orders/{order}/reorder', [TradeController::class, 'reorder'])->name('trade.orders.reorder');
     Route::get('trade/earnings', [TradeController::class, 'earnings'])->name('trade.earnings');
     Route::get('trade/withdrawals', [TradeController::class, 'withdrawals'])->name('trade.withdrawals.index');
     Route::post('trade/withdrawals', [TradeController::class, 'storeWithdrawal'])->name('trade.withdrawals.store');
+    Route::get('trade/dashboard', [TradeController::class, 'dashboard'])->name('trade.dashboard');
+    Route::get('trade/report', [TradeController::class, 'report'])->name('trade.report');
+    // Reseller customer book (approved resellers; ownership-checked).
+    Route::get('trade/customers', [TradeController::class, 'customers'])->name('trade.customers.index');
+    Route::post('trade/customers', [TradeController::class, 'storeCustomer'])->name('trade.customers.store');
+    Route::get('trade/customers/{customer}', [TradeController::class, 'showCustomer'])->name('trade.customers.show');
+    Route::put('trade/customers/{customer}', [TradeController::class, 'updateCustomer'])->name('trade.customers.update');
+    Route::delete('trade/customers/{customer}', [TradeController::class, 'destroyCustomer'])->name('trade.customers.destroy');
+    Route::get('trade/customers/{customer}/orders', [TradeController::class, 'customerOrders'])->name('trade.customers.orders');
+    // In-app trade notifications.
+    Route::get('trade/notifications', [TradeController::class, 'notifications'])->name('trade.notifications.index');
+    Route::post('trade/notifications/read-all', [TradeController::class, 'readAllNotifications'])->name('trade.notifications.read-all');
+    Route::post('trade/notifications/{notification}/read', [TradeController::class, 'readNotification'])->name('trade.notifications.read');
 
     // The customer's own review of a product they bought.
     Route::get('products/{product:slug}/reviews/mine', [ReviewController::class, 'mine'])

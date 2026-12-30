@@ -27,7 +27,7 @@ class ProductVariation extends Model
     protected $fillable = [
         'product_id', 'sku', 'barcode', 'name',
         'selling_price', 'compare_at_price', 'cost_price', 'supply_price', 'supply_visible',
-        'wholesale_price', 'reseller_price', 'min_selling_price', 'max_selling_price', 'moq',
+        'wholesale_price', 'reseller_price', 'reseller_available', 'min_selling_price', 'max_selling_price', 'moq',
         'special_price', 'special_starts_at', 'special_ends_at',
         'weight', 'image_id', 'is_default', 'is_active', 'position',
     ];
@@ -42,6 +42,7 @@ class ProductVariation extends Model
             'supply_visible' => 'boolean',
             'wholesale_price' => 'decimal:2',
             'reseller_price' => 'decimal:2',
+            'reseller_available' => 'boolean',
             'min_selling_price' => 'decimal:2',
             'max_selling_price' => 'decimal:2',
             'moq' => 'integer',

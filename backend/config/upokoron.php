@@ -436,6 +436,16 @@ return [
             'tax_rate' => '0.00',
             'prices_include_tax' => false,
         ],
+
+        // Wholesale/reseller system switches (Admin > trade settings).
+        // Not public: the storefront reads the flags from trade/me.
+        'trade' => [
+            'trade_reseller_enabled' => true,
+            'trade_stock_model_enabled' => true,
+            'trade_dropship_model_enabled' => true,
+            'trade_min_withdrawal' => '500',
+            'trade_earning_release_days' => 7,
+        ],
     ],
 
     /*

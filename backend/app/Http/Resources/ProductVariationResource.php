@@ -39,6 +39,7 @@ class ProductVariationResource extends JsonResource
             // their own channel price from the trade catalog endpoint.
             'wholesale_price' => $this->when($request->routeIs('admin.*'), fn () => $this->wholesale_price),
             'reseller_price' => $this->when($request->routeIs('admin.*'), fn () => $this->reseller_price),
+            'reseller_available' => $this->when($request->routeIs('admin.*'), fn () => (bool) ($this->reseller_available ?? true)),
             'min_selling_price' => $this->when($request->routeIs('admin.*'), fn () => $this->min_selling_price),
             'max_selling_price' => $this->when($request->routeIs('admin.*'), fn () => $this->max_selling_price),
             'moq' => $this->when($request->routeIs('admin.*'), fn () => (int) ($this->moq ?? 5)),

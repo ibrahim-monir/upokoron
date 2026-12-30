@@ -8,13 +8,17 @@ use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ResellerCustomer;
 use App\Models\ResellerEarning;
 use App\Models\TradeApplication;
+use App\Models\TradeNotification;
 use App\Models\WalletTransaction;
 use App\Models\WithdrawalRequest;
 use App\Services\Trade\TradeApplicationService;
+use App\Services\Trade\TradeNotificationService;
 use App\Services\Trade\TradeOrderService;
 use App\Services\Trade\TradePricingService;
+use App\Services\Trade\TradeSettings;
 use App\Services\Trade\WalletService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,6 +37,8 @@ class TradeController extends Controller
         private readonly TradeOrderService $orders,
         private readonly TradePricingService $pricing,
         private readonly WalletService $wallet,
+        private readonly TradeSettings $settings,
+        private readonly TradeNotificationService $notifications,
     ) {}
 
     public function apply(Request $request, string $type): JsonResponse
@@ -75,6 +81,8 @@ class TradeController extends Controller
             'applications' => $user->tradeApplications()->get()
                 ->map(fn (TradeApplication $a): array => $this->applicationPayload($a))->all(),
             'wallet' => $user->hasRole('reseller') ? $this->wallet->summary($user->id) : null,
+            'settings' => $this->settings->flags(),
+            'unread_notifications' => $this->notifications->unreadCountForUser($user->id),
         ]]);
     }
 
@@ -82,6 +90,9 @@ class TradeController extends Controller
     public function catalog(Request $request, string $type): JsonResponse
     {
         $this->assertApproved($request, $type);
+        if ($type === 'reseller') {
+            $this->settings->assertResellerEnabled();
+        }
 
         $products = Product::query()->published()
             ->when($request->filled('search'), fn ($q) => $q->where('name', 'like', '%'.$request->string('search').'%'))
@@ -94,12 +105,18 @@ class TradeController extends Controller
                 'id' => $product->id,
                 'name' => $product->name,
                 'slug' => $product->slug,
-                'variations' => $product->variations->map(function ($variation) use ($type): array {
+                'variations' => $product->variations->map(function ($variation) use ($type): ?array {
                     $base = $this->pricing->priceFor($variation, $type, $this->pricing->moq($variation));
-                    $bounds = $base === null ? null : $this->pricing->sellingBounds($variation, $base);
+                    if ($base === null) {
+                        return null; // not offered to this channel yet
+                    }
+                    $bounds = $this->pricing->sellingBounds($variation, $base);
 
                     if ($type === 'wholesale' && ! $variation->supply_visible) {
                         return null; // online wholesale mirrors the Supply-enabled set
+                    }
+                    if ($type === 'reseller' && ! ($variation->reseller_available ?? true)) {
+                        return null; // switched off for resellers by admin
                     }
 
                     $manualTiers = $variation->priceTiers
@@ -123,9 +140,9 @@ class TradeController extends Controller
                         'sku' => $variation->sku,
                         'name' => $variation->displayName(),
                         'retail_price' => $variation->effectivePrice()->value(),
-                        'trade_price' => $base?->value(),
-                        'min_selling_price' => $bounds['min']->value() ?? null,
-                        'max_selling_price' => $bounds['max']->value() ?? null,
+                        'trade_price' => $base->value(),
+                        'min_selling_price' => $bounds['min']->value(),
+                        'max_selling_price' => $bounds['max']->value(),
                         'moq' => $this->pricing->moq($variation),
                         'tiers' => $tiers,
                         'available_quantity' => $variation->inventory?->available()->value() ?? '0.000',
@@ -142,6 +159,8 @@ class TradeController extends Controller
             'order_type' => ['required', Rule::in(['wholesale', 'reseller_stock', 'reseller_dropship'])],
             'payment_mode' => ['nullable', Rule::in(['cod', 'prepaid'])],
             'idempotency_key' => ['nullable', 'string', 'max:80'],
+            'delivery_charge_bearer' => ['nullable', Rule::in(['customer', 'reseller'])],
+            'reseller_customer_id' => ['nullable', 'integer'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_variation_id' => ['required', 'integer'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
@@ -170,6 +189,10 @@ class TradeController extends Controller
             ],
             $data['payment_mode'] ?? 'cod',
             $data['idempotency_key'] ?? null,
+            [
+                'delivery_charge_bearer' => $data['delivery_charge_bearer'] ?? 'customer',
+                'reseller_customer_id' => $data['reseller_customer_id'] ?? null,
+            ],
         );
 
         return response()->json(['data' => $this->orderPayload($order)], 201);
@@ -254,7 +277,7 @@ class TradeController extends Controller
         $this->assertApproved($request, 'reseller');
 
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:500'],
+            'amount' => ['required', 'numeric', 'min:0.01'],
             'method' => ['required', Rule::in(['bkash', 'nagad', 'bank'])],
             'account_number' => ['required', 'string', 'max:60'],
             'account_name' => ['nullable', 'string', 'max:120'],
@@ -316,6 +339,339 @@ class TradeController extends Controller
             'message' => 'Profile updated.',
             'data' => $this->profilePayload($request, $type),
         ]);
+    }
+
+    /* ---------------- reseller customer book ---------------- */
+
+    public function customers(Request $request): JsonResponse
+    {
+        $this->assertApproved($request, 'reseller');
+
+        $customers = ResellerCustomer::query()
+            ->where('reseller_id', $request->user()->id)
+            ->when($request->filled('search'), function ($q) use ($request): void {
+                $term = '%'.$request->string('search').'%';
+                $q->where(fn ($w) => $w->where('name', 'like', $term)
+                    ->orWhere('phone', 'like', $term)
+                    ->orWhere('district', 'like', $term)
+                    ->orWhere('thana', 'like', $term));
+            })
+            ->withCount('orders')
+            ->latest('id')
+            ->paginate(min(max($request->integer('per_page', 30), 1), 100));
+
+        return response()->json([
+            'data' => collect($customers->items())
+                ->map(fn (ResellerCustomer $c): array => $this->customerPayload($c))->all(),
+            'meta' => ['current_page' => $customers->currentPage(), 'last_page' => $customers->lastPage(), 'total' => $customers->total()],
+        ]);
+    }
+
+    public function storeCustomer(Request $request): JsonResponse
+    {
+        $this->assertApproved($request, 'reseller');
+        $data = $this->validateCustomer($request);
+
+        $customer = ResellerCustomer::create([
+            ...$data,
+            'reseller_id' => $request->user()->id,
+        ]);
+
+        return response()->json(['data' => $this->customerPayload($customer)], 201);
+    }
+
+    public function showCustomer(Request $request, ResellerCustomer $customer): JsonResponse
+    {
+        $this->assertApproved($request, 'reseller');
+        $this->assertOwnCustomer($request, $customer);
+
+        return response()->json(['data' => $this->customerPayload($customer->loadCount('orders'))]);
+    }
+
+    public function updateCustomer(Request $request, ResellerCustomer $customer): JsonResponse
+    {
+        $this->assertApproved($request, 'reseller');
+        $this->assertOwnCustomer($request, $customer);
+
+        $customer->update($this->validateCustomer($request));
+
+        return response()->json(['data' => $this->customerPayload($customer->fresh())]);
+    }
+
+    public function destroyCustomer(Request $request, ResellerCustomer $customer): JsonResponse
+    {
+        $this->assertApproved($request, 'reseller');
+        $this->assertOwnCustomer($request, $customer);
+
+        $customer->delete(); // past orders keep their ship snapshot; FK nulls out
+
+        return response()->json(['message' => 'Customer deleted.']);
+    }
+
+    public function customerOrders(Request $request, ResellerCustomer $customer): JsonResponse
+    {
+        $this->assertApproved($request, 'reseller');
+        $this->assertOwnCustomer($request, $customer);
+
+        $orders = Order::query()
+            ->where('reseller_customer_id', $customer->id)
+            ->where('placed_by', $request->user()->id)
+            ->with('items')
+            ->latest('id')
+            ->paginate(min(max($request->integer('per_page', 20), 1), 50));
+
+        return response()->json([
+            'data' => collect($orders->items())->map(fn (Order $o): array => $this->orderPayload($o))->all(),
+            'meta' => ['current_page' => $orders->currentPage(), 'last_page' => $orders->lastPage(), 'total' => $orders->total()],
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function validateCustomer(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => ['required', 'string', 'max:20'],
+            'district' => ['nullable', 'string', 'max:120'],
+            'thana' => ['nullable', 'string', 'max:120'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+    }
+
+    private function assertOwnCustomer(Request $request, ResellerCustomer $customer): void
+    {
+        abort_unless((int) $customer->reseller_id === $request->user()->id, 404);
+    }
+
+    /** @return array<string, mixed> */
+    private function customerPayload(ResellerCustomer $c): array
+    {
+        return [
+            'id' => $c->id,
+            'name' => $c->name,
+            'phone' => $c->phone,
+            'district' => $c->district,
+            'thana' => $c->thana,
+            'address' => $c->address,
+            'notes' => $c->notes,
+            'orders_count' => $c->orders_count ?? null,
+            'created_at' => $c->created_at?->toIso8601String(),
+            'updated_at' => $c->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /* ---------------- order detail ---------------- */
+
+    public function showOrder(Request $request, Order $order): JsonResponse
+    {
+        abort_unless(
+            (int) $order->placed_by === $request->user()->id
+                && in_array($order->order_type, ['wholesale', 'reseller_stock', 'reseller_dropship'], true),
+            404,
+        );
+
+        $order->load(['items', 'history', 'resellerCustomer']);
+
+        return response()->json(['data' => [
+            ...$this->orderPayload($order),
+            'ship_address' => $order->ship_address_line1,
+            'ship_area' => $order->ship_area,
+            'ship_city' => $order->ship_city,
+            'payment_status' => $order->payment_status->value,
+            'customer' => $order->resellerCustomer
+                ? $this->customerPayload($order->resellerCustomer) : null,
+            'status_history' => $order->history->map(fn ($h): array => [
+                'from_status' => $h->from_status?->value ?? $h->from_status,
+                'to_status' => $h->to_status?->value ?? $h->to_status,
+                'note' => $h->note,
+                'created_at' => $h->created_at?->toIso8601String(),
+            ])->all(),
+            'earning' => ResellerEarning::where('order_id', $order->id)->first()?->only(
+                ['id', 'amount', 'status', 'eligible_at', 'available_at'],
+            ),
+        ]]);
+    }
+
+    /* ---------------- notifications ---------------- */
+
+    public function notifications(Request $request): JsonResponse
+    {
+        $notifications = TradeNotification::query()
+            ->where('recipient_type', 'user')
+            ->where('user_id', $request->user()->id)
+            ->when($request->boolean('unread_only'), fn ($q) => $q->whereNull('read_at'))
+            ->latest('id')
+            ->paginate(min(max($request->integer('per_page', 30), 1), 100));
+
+        return response()->json([
+            'data' => collect($notifications->items())
+                ->map(fn (TradeNotification $n): array => $this->notificationPayload($n))->all(),
+            'meta' => [
+                'current_page' => $notifications->currentPage(),
+                'last_page' => $notifications->lastPage(),
+                'total' => $notifications->total(),
+                'unread' => $this->notifications->unreadCountForUser($request->user()->id),
+            ],
+        ]);
+    }
+
+    public function readNotification(Request $request, TradeNotification $notification): JsonResponse
+    {
+        abort_unless(
+            $notification->recipient_type === 'user'
+                && (int) $notification->user_id === $request->user()->id,
+            404,
+        );
+        $notification->forceFill(['read_at' => $notification->read_at ?? now()])->save();
+
+        return response()->json(['data' => $this->notificationPayload($notification)]);
+    }
+
+    public function readAllNotifications(Request $request): JsonResponse
+    {
+        $updated = TradeNotification::where('recipient_type', 'user')
+            ->where('user_id', $request->user()->id)
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
+
+        return response()->json(['data' => ['marked_read' => $updated, 'unread' => 0]]);
+    }
+
+    /** @return array<string, mixed> */
+    private function notificationPayload(TradeNotification $n): array
+    {
+        return [
+            'id' => $n->id,
+            'type' => $n->type,
+            'title' => $n->title,
+            'body' => $n->body,
+            'data' => $n->data,
+            'read_at' => $n->read_at?->toIso8601String(),
+            'created_at' => $n->created_at?->toIso8601String(),
+        ];
+    }
+
+    /* ---------------- dashboard + own report ---------------- */
+
+    public function dashboard(Request $request): JsonResponse
+    {
+        $this->assertApproved($request, 'reseller');
+        $user = $request->user();
+        $this->wallet->promoteEligible();
+
+        $orders = Order::where('placed_by', $user->id)
+            ->whereIn('order_type', ['reseller_stock', 'reseller_dropship']);
+        $byStatus = (clone $orders)
+            ->selectRaw('status, COUNT(*) as c')->groupBy('status')
+            ->pluck('c', 'status');
+
+        $pending = (int) ($byStatus['pending'] ?? 0) + (int) ($byStatus['on_hold'] ?? 0);
+        $delivered = (int) ($byStatus['delivered'] ?? 0);
+        $totalOrders = (int) $byStatus->sum();
+        $processing = $totalOrders - $pending - $delivered
+            - (int) ($byStatus['cancelled'] ?? 0) - (int) ($byStatus['returned'] ?? 0);
+
+        $wallet = $this->wallet->summary($user->id);
+        $totalEarnings = ResellerEarning::where('reseller_id', $user->id)
+            ->whereIn('status', ['pending', 'available'])->sum('amount');
+
+        return response()->json(['data' => [
+            'cards' => [
+                'total_orders' => $totalOrders,
+                'pending_orders' => $pending,
+                'processing_orders' => max(0, $processing),
+                'delivered_orders' => $delivered,
+                'total_sales' => (string) (clone $orders)
+                    ->whereNotIn('status', ['cancelled', 'returned'])->sum('total'),
+                'total_earnings' => (string) $totalEarnings,
+                'pending_earnings' => $wallet['pending_earning'],
+                'available_balance' => $wallet['available'],
+                'paid_withdrawals' => (string) WithdrawalRequest::where('user_id', $user->id)
+                    ->where('status', 'paid')->sum('amount'),
+            ],
+            'recent_orders' => (clone $orders)->with('items')->latest('id')->limit(5)->get()
+                ->map(fn (Order $o): array => $this->orderPayload($o))->all(),
+            'recent_earnings' => ResellerEarning::where('reseller_id', $user->id)
+                ->with('order:id,number,status')->latest('id')->limit(5)->get()
+                ->map(fn (ResellerEarning $e): array => [
+                    'id' => $e->id,
+                    'order_number' => $e->order?->number,
+                    'amount' => $e->amount,
+                    'status' => $e->status,
+                    'eligible_at' => $e->eligible_at?->toIso8601String(),
+                    'available_at' => $e->available_at?->toIso8601String(),
+                ])->all(),
+            'popular_products' => DB::table('order_items')
+                ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->where('orders.placed_by', $user->id)
+                ->whereIn('orders.order_type', ['reseller_stock', 'reseller_dropship'])
+                ->whereNotIn('orders.status', ['cancelled', 'returned'])
+                ->whereNull('orders.deleted_at')
+                ->groupBy('order_items.product_variation_id', 'order_items.product_name', 'order_items.sku')
+                ->selectRaw('order_items.product_variation_id, order_items.product_name, order_items.sku, SUM(order_items.quantity) as quantity, SUM(order_items.line_total) as sales, COUNT(DISTINCT orders.id) as orders')
+                ->orderByDesc('quantity')->limit(5)->get()
+                ->map(fn ($row): array => [
+                    'product_variation_id' => (int) $row->product_variation_id,
+                    'product_name' => $row->product_name,
+                    'sku' => $row->sku,
+                    'quantity' => (string) $row->quantity,
+                    'sales' => (string) $row->sales,
+                    'orders' => (int) $row->orders,
+                ])->all(),
+            'unread_notifications' => $this->notifications->unreadCountForUser($user->id),
+            'settings' => $this->settings->flags(),
+        ]]);
+    }
+
+    public function report(Request $request): JsonResponse
+    {
+        $this->assertApproved($request, 'reseller');
+        $user = $request->user();
+
+        $period = $request->string('period', '30d')->toString();
+        abort_unless(in_array($period, ['7d', '30d', 'all'], true), 422);
+        $from = match ($period) {
+            '7d' => now()->subDays(7),
+            '30d' => now()->subDays(30),
+            default => null,
+        };
+
+        $orders = Order::where('placed_by', $user->id)
+            ->whereIn('order_type', ['reseller_stock', 'reseller_dropship'])
+            ->when($from, fn ($q) => $q->where('placed_at', '>=', $from));
+        $live = (clone $orders)->whereNotIn('status', ['cancelled', 'returned']);
+
+        $earnings = ResellerEarning::where('reseller_id', $user->id)
+            ->when($from, fn ($q) => $q->where('created_at', '>=', $from));
+
+        return response()->json(['data' => [
+            'period' => $period,
+            'orders' => [
+                'total' => (clone $orders)->count(),
+                'delivered' => (clone $orders)->where('status', 'delivered')->count(),
+                'cancelled' => (clone $orders)->where('status', 'cancelled')->count(),
+                'returned' => (clone $orders)->where('status', 'returned')->count(),
+                'by_type' => (clone $orders)
+                    ->selectRaw('order_type, COUNT(*) as c')->groupBy('order_type')
+                    ->pluck('c', 'order_type')->map(fn ($c): int => (int) $c)->all(),
+            ],
+            'sales' => [
+                'gross_total' => (string) (clone $live)->sum('total'),
+                'base_subtotal' => (string) (clone $live)->sum('subtotal'),
+                'delivery_charges' => (string) (clone $live)->sum('shipping_charge'),
+            ],
+            'earnings' => [
+                'pending' => (string) (clone $earnings)->where('status', 'pending')->sum('amount'),
+                'available' => (string) (clone $earnings)->where('status', 'available')->sum('amount'),
+                'reversed' => (string) (clone $earnings)->where('status', 'reversed')->sum('amount'),
+            ],
+            'withdrawals_paid' => (string) WithdrawalRequest::where('user_id', $user->id)
+                ->where('status', 'paid')
+                ->when($from, fn ($q) => $q->where('paid_at', '>=', $from))
+                ->sum('amount'),
+            'wallet' => $this->wallet->summary($user->id),
+        ]]);
     }
 
     private function channelApplication(Request $request, string $type): ?TradeApplication
@@ -386,6 +742,10 @@ class TradeController extends Controller
             'ship_name' => $order->ship_name,
             'ship_phone' => $order->ship_phone,
             'ship_district' => $order->ship_district,
+            'delivery_charge_bearer' => $order->delivery_charge_bearer ?? 'customer',
+            'reseller_customer_id' => $order->reseller_customer_id,
+            'courier_name' => $order->courier_name,
+            'tracking_id' => $order->tracking_id,
             'subtotal' => $order->subtotal,
             'shipping_charge' => $order->shipping_charge,
             'total' => $order->total,

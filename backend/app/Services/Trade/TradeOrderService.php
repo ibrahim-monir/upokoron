@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderStatusHistory;
 use App\Models\ProductVariation;
+use App\Models\ResellerCustomer;
 use App\Models\ShippingRate;
 use App\Models\User;
 use App\Services\Inventory\ReservationService;
@@ -40,16 +41,47 @@ class TradeOrderService
         private readonly ReservationService $reservations,
         private readonly ShippingService $shipping,
         private readonly DocumentNumberService $numbers,
+        private readonly TradeSettings $settings,
+        private readonly TradeNotificationService $notifications,
     ) {}
 
     /**
      * @param  array<int, array{product_variation_id: int, quantity: int, selling_price?: mixed}>  $lines
      * @param  array{name: string, phone: string, address_line1: string, area?: ?string, city?: ?string, district: string}  $ship
+     * @param  array{delivery_charge_bearer?: string, reseller_customer_id?: int|null}  $options
      */
-    public function place(string $orderType, User $user, array $lines, array $ship, string $paymentMode = 'cod', ?string $idempotencyKey = null): Order
+    public function place(string $orderType, User $user, array $lines, array $ship, string $paymentMode = 'cod', ?string $idempotencyKey = null, array $options = []): Order
     {
         if ($idempotencyKey !== null && ($existing = Order::where('idempotency_key', $idempotencyKey)->first()) !== null) {
             return $existing;
+        }
+
+        $isReseller = str_starts_with($orderType, 'reseller');
+        if ($isReseller) {
+            $this->settings->assertOrderModelEnabled($orderType);
+        }
+
+        // Delivery bearer only has meaning on dropship; other channels
+        // always snapshot 'customer'.
+        $bearer = $orderType === 'reseller_dropship'
+            ? ($options['delivery_charge_bearer'] ?? 'customer')
+            : 'customer';
+        if (! in_array($bearer, ['customer', 'reseller'], true)) {
+            throw new BusinessRuleException('Unknown delivery charge bearer.', 'invalid_delivery_bearer');
+        }
+
+        $resellerCustomer = null;
+        if (! empty($options['reseller_customer_id'])) {
+            $resellerCustomer = ResellerCustomer::whereKey($options['reseller_customer_id'])
+                ->where('reseller_id', $user->id)->first();
+            if ($resellerCustomer === null) {
+                throw new BusinessRuleException(
+                    'That customer is not in your customer book.',
+                    'reseller_customer_not_found',
+                    [],
+                    404,
+                );
+            }
         }
 
         $customerType = $orderType === 'wholesale' ? 'wholesale' : 'reseller';
@@ -69,6 +101,14 @@ class TradeOrderService
                 throw new BusinessRuleException(
                     "{$variation->sku} is not enabled for wholesale.",
                     'not_wholesale_enabled',
+                    ['sku' => $variation->sku],
+                );
+            }
+
+            if ($isReseller && ! ($variation->reseller_available ?? true)) {
+                throw new BusinessRuleException(
+                    "{$variation->sku} is not available for resellers.",
+                    'not_reseller_available',
                     ['sku' => $variation->sku],
                 );
             }
@@ -120,19 +160,36 @@ class TradeOrderService
         $delivery = $rate === null ? Money::zero()
             : $this->shipping->chargeForRate($rate, $subtotal, requiresCod: $paymentMode === 'cod');
 
-        // Dropship total is what the end customer hands the courier
-        // (selling prices + delivery); other channels pay base + delivery.
-        $total = ($orderType === 'reseller_dropship' ? $customerSubtotal : $subtotal)->plus($delivery);
+        // Dropship total is what the end customer hands the courier.
+        // Bearer 'customer': selling prices + delivery, profit untouched.
+        // Bearer 'reseller': customer pays selling prices only and the
+        // delivery comes out of the reseller's profit at earning time, so
+        // the order is refused up front when profit cannot cover it.
+        if ($orderType === 'reseller_dropship' && $bearer === 'reseller') {
+            $profit = $customerSubtotal->minus($subtotal);
+            if ($profit->lessThan($delivery)) {
+                throw new BusinessRuleException(
+                    'Your profit on this order (৳'.$profit->value().') is less than the delivery charge (৳'
+                        .$delivery->value().') you chose to bear. Raise the selling price or let the customer pay delivery.',
+                    'delivery_exceeds_profit',
+                    ['profit' => $profit->value(), 'delivery_charge' => $delivery->value()],
+                );
+            }
+            $total = $customerSubtotal;
+        } else {
+            $total = ($orderType === 'reseller_dropship' ? $customerSubtotal : $subtotal)->plus($delivery);
+        }
 
-        return DB::transaction(function () use ($orderType, $user, $priced, $ship, $paymentMode, $idempotencyKey, $subtotal, $delivery, $total, $zone, $rate): Order {
+        return DB::transaction(function () use ($orderType, $user, $priced, $ship, $paymentMode, $idempotencyKey, $subtotal, $delivery, $total, $zone, $rate, $bearer, $resellerCustomer, $isReseller): Order {
             $order = new Order;
             $order->forceFill([
                 'number' => $this->numbers->next('order'),
                 'customer_id' => $user->customer?->id,
                 'order_type' => $orderType,
-                'reseller_id' => str_starts_with($orderType, 'reseller') ? $user->id : null,
+                'reseller_id' => $isReseller ? $user->id : null,
+                'reseller_customer_id' => $resellerCustomer?->id,
                 'payment_mode' => $paymentMode,
-                'delivery_charge_bearer' => 'customer',
+                'delivery_charge_bearer' => $bearer,
                 'idempotency_key' => $idempotencyKey,
                 'status' => OrderStatus::Pending,
                 'payment_status' => PaymentStatus::Unpaid,
@@ -190,6 +247,17 @@ class TradeOrderService
 
             SendOrderNotifications::dispatch($order->id, 'placed');
 
+            if ($isReseller) {
+                $this->notifications->notifyAdmin(
+                    'reseller_order_placed',
+                    'New reseller order '.$order->number,
+                    "{$user->name} placed a ".str_replace('_', ' ', $orderType)
+                        .' order for ৳'.$total->value().' ('.$ship['district'].').',
+                    ['order_id' => $order->id, 'order_number' => $order->number,
+                        'order_type' => $orderType, 'reseller_id' => $user->id],
+                );
+            }
+
             return $order->refresh()->load('items');
         });
     }
@@ -218,6 +286,16 @@ class TradeOrderService
                 'user_id' => $user->id,
                 'created_at' => now(),
             ])->save();
+
+            if ($order->reseller_id !== null) {
+                $this->notifications->notifyUser(
+                    $order->reseller_id,
+                    'order_cancelled',
+                    'Order '.$order->number.' cancelled',
+                    'This order was cancelled and its stock hold released.',
+                    ['order_id' => $order->id, 'order_number' => $order->number, 'status' => 'cancelled'],
+                );
+            }
 
             return $order->refresh();
         });

@@ -133,6 +133,30 @@ class OrderStatusService
                 'created_at' => now(),
             ])->save();
 
+            // The reseller hears about their order's key moves in-app.
+            if ($order->reseller_id !== null) {
+                $notice = match ($to) {
+                    OrderStatus::Confirmed => ['order_confirmed', 'confirmed'],
+                    OrderStatus::Shipped => ['order_dispatched', 'dispatched to the courier'],
+                    OrderStatus::Delivered => ['order_delivered', 'delivered'],
+                    OrderStatus::Cancelled => ['order_cancelled', 'cancelled'],
+                    default => null,
+                };
+                if ($notice !== null) {
+                    app(\App\Services\Trade\TradeNotificationService::class)->notifyUser(
+                        $order->reseller_id,
+                        $notice[0],
+                        'Order '.$order->number.' '.$notice[1],
+                        $to === OrderStatus::Shipped && ($order->courier_name || $order->tracking_id)
+                            ? trim('Courier: '.($order->courier_name ?? '-').' Tracking: '.($order->tracking_id ?? '-'))
+                            : null,
+                        ['order_id' => $order->id, 'order_number' => $order->number,
+                            'status' => $to->value, 'courier_name' => $order->courier_name,
+                            'tracking_id' => $order->tracking_id],
+                    );
+                }
+            }
+
             // The customer hears about the moves that matter to them; the
             // job ignores the purely internal ones (packed, on hold...).
             SendOrderNotifications::dispatch($order->id, $to->value);

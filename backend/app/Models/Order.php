@@ -90,6 +90,11 @@ class Order extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    public function resellerCustomer(): BelongsTo
+    {
+        return $this->belongsTo(ResellerCustomer::class, 'reseller_customer_id');
+    }
+
     public function paymentMethod(): BelongsTo
     {
         return $this->belongsTo(PaymentMethod::class);

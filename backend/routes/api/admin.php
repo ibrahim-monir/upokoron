@@ -319,10 +319,15 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.access'])->group(fun
     Route::middleware('permission:trade.view')->group(function (): void {
         Route::get('trade/applications', [TradeController::class, 'applications'])->name('trade.applications');
         Route::get('trade/members', [TradeController::class, 'members'])->name('trade.members');
+        Route::get('trade/members/{user}', [TradeController::class, 'memberDetail'])->name('trade.members.show');
         Route::get('trade/report', [TradeController::class, 'report'])->name('trade.report');
         Route::get('trade/price-tiers', [TradeController::class, 'tiers'])->name('trade.tiers.index');
         Route::get('trade/tier-settings', [TradeController::class, 'tierSettings'])->name('trade.tier-settings');
+        Route::get('trade/settings', [TradeController::class, 'tradeSettings'])->name('trade.settings');
         Route::get('trade/withdrawals', [TradeController::class, 'withdrawals'])->name('trade.withdrawals');
+        Route::get('trade/notifications', [TradeController::class, 'notifications'])->name('trade.notifications.index');
+        Route::post('trade/notifications/read-all', [TradeController::class, 'readAllNotifications'])->name('trade.notifications.read-all');
+        Route::post('trade/notifications/{notification}/read', [TradeController::class, 'readNotification'])->name('trade.notifications.read');
     });
     Route::middleware('permission:trade.manage')->group(function (): void {
         Route::post('trade/applications/{application}/review', [TradeController::class, 'reviewApplication'])->name('trade.applications.review');
@@ -331,8 +336,13 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.access'])->group(fun
         Route::put('trade/price-tiers/{tier}', [TradeController::class, 'updateTier'])->name('trade.tiers.update');
         Route::delete('trade/price-tiers/{tier}', [TradeController::class, 'destroyTier'])->name('trade.tiers.destroy');
         Route::post('trade/orders/{order}/verify-payment', [TradeController::class, 'verifyOrderPayment'])->name('trade.orders.verify-payment');
+        Route::put('trade/orders/{order}/tracking', [TradeController::class, 'updateTracking'])->name('trade.orders.tracking');
         Route::post('trade/earnings/{earning}/reverse', [TradeController::class, 'reverseEarning'])->name('trade.earnings.reverse');
+        Route::put('trade/settings', [TradeController::class, 'updateTradeSettings'])->name('trade.settings.update');
+        Route::post('trade/bulk-reseller-price', [TradeController::class, 'bulkResellerPrice'])->name('trade.bulk-reseller-price');
     });
     Route::post('trade/withdrawals/{withdrawal}/review', [TradeController::class, 'reviewWithdrawal'])
         ->middleware('permission:trade.payout')->name('trade.withdrawals.review');
+    Route::post('trade/members/{user}/wallet-adjustment', [TradeController::class, 'walletAdjustment'])
+        ->middleware('permission:trade.payout')->name('trade.members.wallet-adjustment');
 });

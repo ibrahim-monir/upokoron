@@ -39,7 +39,8 @@ import { AccountPage } from '../features/auth/AccountPage'
 import { AdminLoginPage } from '../features/auth/AdminLoginPage'
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
-import { BulkOrderPage, ResellerPanelPage, TradeLandingPage, TradeRegisterPage, WholesalePanelPage } from '../features/trade/TradePages'
+import { BulkOrderPage, TradeLandingPage, TradeRegisterPage, WholesalePanelPage } from '../features/trade/TradePages'
+import { ResellerPanelPage } from '../features/trade/ResellerPanel'
 
 /*
  * The whole admin panel is lazy. A customer browsing the shop should never

@@ -4,18 +4,29 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Enums\AuditEvent;
+use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Order;
 use App\Models\ProductPriceTier;
+use App\Models\ProductVariation;
 use App\Models\ResellerEarning;
 use App\Models\TradeApplication;
+use App\Models\TradeNotification;
+use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Models\WithdrawalRequest;
-use App\Services\Trade\TradeApplicationService;
+use App\Services\Support\AuditService;
 use App\Services\Support\SettingsService;
+use App\Services\Trade\TradeApplicationService;
+use App\Services\Trade\TradeNotificationService;
+use App\Services\Trade\TradeSettings;
 use App\Services\Trade\WalletService;
+use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -29,6 +40,9 @@ class TradeController extends Controller
         private readonly TradeApplicationService $applications,
         private readonly WalletService $wallet,
         private readonly SettingsService $settings,
+        private readonly TradeSettings $tradeSettings,
+        private readonly TradeNotificationService $notifications,
+        private readonly AuditService $audit,
     ) {}
 
     /** Editable default bulk tiers (20+ pcs / 50+ pcs percent off). */
@@ -78,11 +92,34 @@ class TradeController extends Controller
     public function reviewApplication(Request $request, TradeApplication $application): JsonResponse
     {
         $data = $request->validate([
-            'status' => ['required', Rule::in(['approved', 'rejected', 'suspended'])],
-            'reason' => ['nullable', 'string', 'max:500'],
+            'status' => ['nullable', Rule::in(['approved', 'rejected', 'suspended'])],
+            'action' => ['nullable', Rule::in(['approve', 'reject', 'suspend', 'reactivate', 'request_info'])],
+            'reason' => ['nullable', 'string', 'max:1000'],
+            'internal_notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
-        $application = $this->applications->review($application, $data['status'], $data['reason'] ?? null, $request->user());
+        if (($data['action'] ?? null) === 'request_info') {
+            $application = $this->applications->requestInfo(
+                $application,
+                $data['reason'] ?? '',
+                $request->user(),
+                $data['internal_notes'] ?? null,
+            );
+        } else {
+            $status = $data['status'] ?? match ($data['action'] ?? null) {
+                'approve', 'reactivate' => 'approved',
+                'reject' => 'rejected',
+                'suspend' => 'suspended',
+                default => null,
+            };
+            if ($status === null) {
+                throw new BusinessRuleException('Provide a status or an action.', 'invalid_status', [], 422);
+            }
+            $application = $this->applications->review(
+                $application, $status, $data['reason'] ?? null,
+                $request->user(), $data['internal_notes'] ?? null,
+            );
+        }
 
         return response()->json(['data' => $this->applicationPayload($application)]);
     }
@@ -174,13 +211,378 @@ class TradeController extends Controller
                 'total' => (string) $row->total,
             ])->all();
 
+        $pendingEarning = (string) ResellerEarning::where('status', 'pending')->sum('amount');
+        $walletLiability = (string) WalletTransaction::sum('amount');
+        $pendingWithdrawals = (string) WithdrawalRequest::whereIn('status', ['pending', 'approved'])->sum('amount');
+
+        $topResellers = Order::query()
+            ->join('users', 'users.id', '=', 'orders.placed_by')
+            ->whereIn('orders.order_type', ['reseller_stock', 'reseller_dropship'])
+            ->whereNotIn('orders.status', ['cancelled', 'returned'])
+            ->groupBy('orders.placed_by', 'users.name', 'users.phone')
+            ->selectRaw('orders.placed_by as user_id, users.name, users.phone, COUNT(*) as orders, SUM(orders.total) as sales, SUM(orders.subtotal) as base_subtotal')
+            ->orderByDesc('sales')->limit(10)->get()
+            ->map(fn ($row): array => [
+                'user_id' => (int) $row->user_id, 'name' => $row->name, 'phone' => $row->phone,
+                'orders' => (int) $row->orders, 'sales' => (string) $row->sales,
+                'base_subtotal' => (string) $row->base_subtotal,
+                'earnings_available' => (string) ResellerEarning::where('reseller_id', $row->user_id)
+                    ->where('status', 'available')->sum('amount'),
+            ])->all();
+
+        $cancelledReturned = Order::query()
+            ->whereIn('status', ['cancelled', 'returned'])
+            ->selectRaw('order_type, status, COUNT(*) as orders, COALESCE(SUM(total),0) as total')
+            ->groupBy('order_type', 'status')
+            ->orderBy('order_type')->orderBy('status')->get()
+            ->map(fn ($row): array => [
+                'order_type' => $row->order_type ?? 'retail',
+                'status' => $row->status,
+                'orders' => (int) $row->orders,
+                'total' => (string) $row->total,
+            ])->all();
+
+        $productWise = DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->whereIn('orders.order_type', ['reseller_stock', 'reseller_dropship'])
+            ->whereNotIn('orders.status', ['cancelled', 'returned'])
+            ->whereNull('orders.deleted_at')
+            ->groupBy('order_items.product_variation_id', 'order_items.product_name', 'order_items.sku')
+            ->selectRaw('order_items.product_variation_id, order_items.product_name, order_items.sku, SUM(order_items.quantity) as quantity, SUM(order_items.line_total) as sales, COUNT(DISTINCT orders.id) as orders')
+            ->orderByDesc('sales')->limit(10)->get()
+            ->map(fn ($row): array => [
+                'product_variation_id' => (int) $row->product_variation_id,
+                'product_name' => $row->product_name, 'sku' => $row->sku,
+                'quantity' => (string) $row->quantity, 'sales' => (string) $row->sales,
+                'orders' => (int) $row->orders,
+            ])->all();
+
         return response()->json(['data' => [
             'channels' => $channels,
             'pending_applications' => TradeApplication::where('status', 'pending')->count(),
-            'pending_earning' => (string) ResellerEarning::where('status', 'pending')->sum('amount'),
+            'pending_earning' => $pendingEarning,
             'available_earning' => (string) ResellerEarning::where('status', 'available')->sum('amount'),
-            'wallet_liability' => (string) WalletTransaction::sum('amount'),
-            'pending_withdrawals' => (string) WithdrawalRequest::whereIn('status', ['pending', 'approved'])->sum('amount'),
+            'wallet_liability' => $walletLiability,
+            'pending_withdrawals' => $pendingWithdrawals,
+            'pending_liabilities' => [
+                'pending_earning' => $pendingEarning,
+                'wallet_balance' => $walletLiability,
+                'pending_withdrawals' => $pendingWithdrawals,
+                // What the shop may still have to pay out: earnings not yet
+                // available plus money already sitting in wallets (pending
+                // withdrawals are already reserved out of wallet balances).
+                'total' => Money::of($pendingEarning)->plus(Money::of($walletLiability))->value(),
+            ],
+            'top_resellers' => $topResellers,
+            'cancelled_returned_by_channel' => $cancelledReturned,
+            'product_wise_reseller_sales' => $productWise,
+        ]]);
+    }
+
+    /* ---------------- settings ---------------- */
+
+    public function tradeSettings(): JsonResponse
+    {
+        return response()->json(['data' => $this->tradeSettings->flags()]);
+    }
+
+    public function updateTradeSettings(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'reseller_enabled' => ['nullable', 'boolean'],
+            'stock_model_enabled' => ['nullable', 'boolean'],
+            'dropship_model_enabled' => ['nullable', 'boolean'],
+            'min_withdrawal' => ['nullable', 'numeric', 'min:0'],
+            'earning_release_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+        ]);
+
+        $before = $this->tradeSettings->flags();
+        $map = [
+            'reseller_enabled' => 'trade_reseller_enabled',
+            'stock_model_enabled' => 'trade_stock_model_enabled',
+            'dropship_model_enabled' => 'trade_dropship_model_enabled',
+            'min_withdrawal' => 'trade_min_withdrawal',
+            'earning_release_days' => 'trade_earning_release_days',
+        ];
+        $values = [];
+        foreach ($map as $field => $key) {
+            if (array_key_exists($field, $data) && $data[$field] !== null) {
+                $values[$key] = $field === 'min_withdrawal' ? (string) $data[$field] : $data[$field];
+            }
+        }
+        if ($values !== []) {
+            $this->settings->setMany($values);
+            $this->audit->record(
+                AuditEvent::Updated,
+                $request->user(),
+                $before,
+                $this->tradeSettings->flags(),
+                ['trade', 'settings'],
+            );
+        }
+
+        return $this->tradeSettings();
+    }
+
+    /* ---------------- notifications (admin inbox) ---------------- */
+
+    public function notifications(Request $request): JsonResponse
+    {
+        $notifications = TradeNotification::query()
+            ->where('recipient_type', 'admin')
+            ->when($request->boolean('unread_only'), fn ($q) => $q->whereNull('read_at'))
+            ->latest('id')
+            ->paginate(min(max($request->integer('per_page', 30), 1), 100));
+
+        return response()->json([
+            'data' => collect($notifications->items())->map(fn (TradeNotification $n): array => [
+                'id' => $n->id, 'type' => $n->type, 'title' => $n->title, 'body' => $n->body,
+                'data' => $n->data, 'read_at' => $n->read_at?->toIso8601String(),
+                'created_at' => $n->created_at?->toIso8601String(),
+            ])->all(),
+            'meta' => [
+                'current_page' => $notifications->currentPage(),
+                'last_page' => $notifications->lastPage(),
+                'total' => $notifications->total(),
+                'unread' => $this->notifications->unreadCountForAdmin(),
+            ],
+        ]);
+    }
+
+    public function readNotification(TradeNotification $notification): JsonResponse
+    {
+        abort_unless($notification->recipient_type === 'admin', 404);
+        $notification->forceFill(['read_at' => $notification->read_at ?? now()])->save();
+
+        return response()->json(['data' => ['id' => $notification->id, 'read_at' => $notification->read_at->toIso8601String()]]);
+    }
+
+    public function readAllNotifications(): JsonResponse
+    {
+        $updated = TradeNotification::where('recipient_type', 'admin')
+            ->whereNull('read_at')->update(['read_at' => now()]);
+
+        return response()->json(['data' => ['marked_read' => $updated, 'unread' => 0]]);
+    }
+
+    /* ---------------- member detail + wallet adjustment ---------------- */
+
+    public function memberDetail(User $user): JsonResponse
+    {
+        $applications = $user->tradeApplications()->with('history')->latest('id')->get();
+        abort_if($applications->isEmpty(), 404);
+
+        $orders = Order::where('placed_by', $user->id)
+            ->whereIn('order_type', ['wholesale', 'reseller_stock', 'reseller_dropship']);
+
+        return response()->json(['data' => [
+            'user' => [
+                'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
+                'phone' => $user->phone, 'roles' => $user->getRoleNames()->all(),
+                'member_since' => $user->created_at?->toIso8601String(),
+            ],
+            'applications' => $applications->map(fn (TradeApplication $a): array => [
+                ...$this->applicationPayload($a->setRelation('user', $user)),
+            ])->all(),
+            'orders_summary' => [
+                'total' => (clone $orders)->count(),
+                'by_status' => (clone $orders)->selectRaw('status, COUNT(*) as c')
+                    ->groupBy('status')->pluck('c', 'status')
+                    ->map(fn ($c): int => (int) $c)->all(),
+                'by_type' => (clone $orders)->selectRaw('order_type, COUNT(*) as c')
+                    ->groupBy('order_type')->pluck('c', 'order_type')
+                    ->map(fn ($c): int => (int) $c)->all(),
+                'gross_total' => (string) (clone $orders)
+                    ->whereNotIn('status', ['cancelled', 'returned'])->sum('total'),
+            ],
+            'recent_orders' => (clone $orders)->latest('id')->limit(10)->get()
+                ->map(fn (Order $o): array => [
+                    'id' => $o->id, 'number' => $o->number, 'order_type' => $o->order_type,
+                    'status' => $o->status->value, 'subtotal' => $o->subtotal,
+                    'shipping_charge' => $o->shipping_charge, 'total' => $o->total,
+                    'delivery_charge_bearer' => $o->delivery_charge_bearer ?? 'customer',
+                    'courier_name' => $o->courier_name, 'tracking_id' => $o->tracking_id,
+                    'placed_at' => $o->placed_at?->toIso8601String(),
+                ])->all(),
+            'earnings' => [
+                'pending' => (string) ResellerEarning::where('reseller_id', $user->id)->where('status', 'pending')->sum('amount'),
+                'available' => (string) ResellerEarning::where('reseller_id', $user->id)->where('status', 'available')->sum('amount'),
+                'reversed' => (string) ResellerEarning::where('reseller_id', $user->id)->where('status', 'reversed')->sum('amount'),
+                'recent' => ResellerEarning::where('reseller_id', $user->id)
+                    ->with('order:id,number')->latest('id')->limit(10)->get()
+                    ->map(fn (ResellerEarning $e): array => [
+                        'id' => $e->id, 'order_number' => $e->order?->number,
+                        'amount' => $e->amount, 'status' => $e->status,
+                        'eligible_at' => $e->eligible_at?->toIso8601String(),
+                        'available_at' => $e->available_at?->toIso8601String(),
+                    ])->all(),
+            ],
+            'wallet' => $this->wallet->summary($user->id),
+            'wallet_transactions' => WalletTransaction::where('user_id', $user->id)
+                ->latest('id')->limit(20)->get()
+                ->map(fn (WalletTransaction $t): array => [
+                    'id' => $t->id, 'type' => $t->type, 'amount' => $t->amount,
+                    'note' => $t->note, 'created_by' => $t->created_by,
+                    'created_at' => $t->created_at?->toIso8601String(),
+                ])->all(),
+            'withdrawals' => WithdrawalRequest::where('user_id', $user->id)
+                ->latest('id')->limit(10)->get()
+                ->map(fn (WithdrawalRequest $w): array => [
+                    'id' => $w->id, 'amount' => $w->amount, 'method' => $w->method,
+                    'account_number' => $w->account_number, 'status' => $w->status,
+                    'rejection_reason' => $w->rejection_reason,
+                    'transaction_reference' => $w->transaction_reference,
+                    'created_at' => $w->created_at?->toIso8601String(),
+                    'paid_at' => $w->paid_at?->toIso8601String(),
+                ])->all(),
+            'customers_count' => $user->resellerCustomers()->count(),
+            'activity' => AuditLog::query()
+                ->where(fn ($q) => $q->where('user_id', $user->id)
+                    ->orWhere(fn ($w) => $w->where('auditable_type', User::class)
+                        ->where('auditable_id', $user->id)))
+                ->latest('id')->limit(20)->get()
+                ->map(fn (AuditLog $log): array => [
+                    'id' => $log->id, 'event' => $log->event->value,
+                    'auditable_type' => $log->auditable_type, 'auditable_id' => $log->auditable_id,
+                    'tags' => $log->tags, 'new_values' => $log->new_values,
+                    'created_at' => $log->created_at?->toIso8601String(),
+                ])->all(),
+        ]]);
+    }
+
+    public function walletAdjustment(Request $request, User $user): JsonResponse
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'not_in:0'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $result = $this->wallet->adjustWallet(
+            $user, Money::of($data['amount']), $data['reason'], $request->user(),
+        );
+
+        return response()->json(['data' => [
+            'transaction_id' => $result['transaction']->id,
+            'type' => 'manual_adjustment',
+            'amount' => $result['transaction']->amount,
+            'balance' => $result['balance'],
+            'wallet' => $this->wallet->summary($user->id),
+        ]], 201);
+    }
+
+    /* ---------------- courier tracking ---------------- */
+
+    public function updateTracking(Request $request, Order $order): JsonResponse
+    {
+        $data = $request->validate([
+            'courier_name' => ['nullable', 'string', 'max:120'],
+            'tracking_id' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $order->forceFill([
+            'courier_name' => $data['courier_name'] ?? $order->courier_name,
+            'tracking_id' => $data['tracking_id'] ?? $order->tracking_id,
+        ])->save();
+
+        return response()->json(['data' => [
+            'order_id' => $order->id,
+            'number' => $order->number,
+            'courier_name' => $order->courier_name,
+            'tracking_id' => $order->tracking_id,
+        ]]);
+    }
+
+    /* ---------------- bulk reseller price tool ---------------- */
+
+    /**
+     * Compute (dry_run, default) or write reseller_price for every
+     * variation from its supply/retail price. A tool, not a sync: later
+     * supply price changes do not move reseller prices until re-run.
+     */
+    public function bulkResellerPrice(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(['percent_below_supply', 'fixed_below_supply', 'percent_below_retail'])],
+            'value' => ['required', 'numeric', 'gt:0'],
+            'only_missing' => ['nullable', 'boolean'],
+            'dry_run' => ['nullable', 'boolean'],
+        ]);
+        if (str_starts_with($data['mode'], 'percent') && (float) $data['value'] >= 100) {
+            throw new BusinessRuleException('Percent must be below 100.', 'invalid_bulk_value', [], 422);
+        }
+
+        $onlyMissing = (bool) ($data['only_missing'] ?? false);
+        $dryRun = (bool) ($data['dry_run'] ?? true);
+        $value = (string) $data['value'];
+
+        $query = ProductVariation::query()
+            ->when($onlyMissing, fn ($q) => $q->whereNull('reseller_price'))
+            ->orderBy('id');
+
+        $matched = 0;
+        $skipped = 0;
+        $sample = [];
+        $updates = [];
+
+        $query->chunkById(500, function ($variations) use ($data, $value, &$matched, &$skipped, &$sample, &$updates): void {
+            foreach ($variations as $variation) {
+                $source = $data['mode'] === 'percent_below_retail'
+                    ? $variation->selling_price
+                    : ($variation->supply_price ?? $variation->wholesale_price);
+                if ($source === null) {
+                    $skipped++;
+
+                    continue;
+                }
+                $sourceMoney = Money::of($source);
+                $new = match ($data['mode']) {
+                    'fixed_below_supply' => $sourceMoney->minus(Money::of($value)),
+                    default => $sourceMoney->times(bcsub('1', bcdiv($value, '100', 6), 6)),
+                };
+                if (! $new->isPositive()) {
+                    $skipped++;
+
+                    continue;
+                }
+                $matched++;
+                $updates[$variation->id] = $new->value();
+                if (count($sample) < 10) {
+                    $sample[] = [
+                        'product_variation_id' => $variation->id,
+                        'sku' => $variation->sku,
+                        'source_price' => $sourceMoney->value(),
+                        'current_reseller_price' => $variation->reseller_price,
+                        'new_reseller_price' => $new->value(),
+                    ];
+                }
+            }
+        });
+
+        if (! $dryRun && $updates !== []) {
+            DB::transaction(function () use ($updates): void {
+                foreach ($updates as $id => $price) {
+                    ProductVariation::whereKey($id)->update(['reseller_price' => $price]);
+                }
+            });
+            $this->audit->record(
+                AuditEvent::Updated,
+                $request->user(),
+                null,
+                ['mode' => $data['mode'], 'value' => $value, 'only_missing' => $onlyMissing,
+                    'updated' => $matched, 'skipped' => $skipped, 'sample' => $sample],
+                ['trade', 'bulk_reseller_price'],
+            );
+        }
+
+        return response()->json(['data' => [
+            'dry_run' => $dryRun,
+            'mode' => $data['mode'],
+            'value' => $value,
+            'only_missing' => $onlyMissing,
+            'matched' => $matched,
+            'updated' => $dryRun ? 0 : $matched,
+            'skipped' => $skipped,
+            'sample' => $sample,
         ]]);
     }
 
@@ -257,6 +659,7 @@ class TradeController extends Controller
             'payment_method' => $a->payment_method, 'payment_account' => $a->payment_account,
             'trade_license' => $a->trade_license, 'facebook_url' => $a->facebook_url,
             'rejection_reason' => $a->rejection_reason,
+            'internal_notes' => $a->internal_notes,
             'user' => $a->user,
             'history' => $a->relationLoaded('history') ? $a->history->map(fn ($h): array => [
                 'from_status' => $h->from_status, 'to_status' => $h->to_status,

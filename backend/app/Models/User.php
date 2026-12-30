@@ -61,6 +61,11 @@ class User extends Authenticatable
         return $this->hasMany(TradeApplication::class);
     }
 
+    public function resellerCustomers(): HasMany
+    {
+        return $this->hasMany(ResellerCustomer::class, 'reseller_id');
+    }
+
     public function customer(): HasOne
     {
         return $this->hasOne(Customer::class);
