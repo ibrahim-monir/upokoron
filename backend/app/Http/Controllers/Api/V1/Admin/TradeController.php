@@ -502,10 +502,16 @@ class TradeController extends Controller
     public function bulkResellerPrice(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'mode' => ['required', Rule::in(['percent_below_supply', 'fixed_below_supply', 'percent_below_retail'])],
+            'mode' => ['required', Rule::in(['percent_below_supply', 'fixed_below_supply', 'percent_below_retail', 'fixed_below_retail'])],
             'value' => ['required', 'numeric', 'gt:0'],
             'only_missing' => ['nullable', 'boolean'],
             'dry_run' => ['nullable', 'boolean'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'product_ids' => ['nullable', 'array', 'max:500'],
+            'product_ids.*' => ['integer'],
+            'variation_ids' => ['nullable', 'array', 'max:500'],
+            'variation_ids.*' => ['integer'],
+            'preview_limit' => ['nullable', 'integer', 'min:1', 'max:5000'],
         ]);
         if (str_starts_with($data['mode'], 'percent') && (float) $data['value'] >= 100) {
             throw new BusinessRuleException('Percent must be below 100.', 'invalid_bulk_value', [], 422);
@@ -515,8 +521,14 @@ class TradeController extends Controller
         $dryRun = (bool) ($data['dry_run'] ?? true);
         $value = (string) $data['value'];
 
+        $previewLimit = (int) ($data['preview_limit'] ?? 10);
         $query = ProductVariation::query()
             ->when($onlyMissing, fn ($q) => $q->whereNull('reseller_price'))
+            ->when(! empty($data['variation_ids']), fn ($q) => $q->whereIn('id', $data['variation_ids']))
+            ->when(! empty($data['product_ids']), fn ($q) => $q->whereIn('product_id', $data['product_ids']))
+            ->when(! empty($data['category_id']), fn ($q) => $q->whereHas('product', fn ($p) => $p
+                ->where('category_id', $data['category_id'])
+                ->orWhereHas('categories', fn ($c) => $c->whereKey($data['category_id']))))
             ->orderBy('id');
 
         $matched = 0;
@@ -524,9 +536,9 @@ class TradeController extends Controller
         $sample = [];
         $updates = [];
 
-        $query->chunkById(500, function ($variations) use ($data, $value, &$matched, &$skipped, &$sample, &$updates): void {
+        $query->chunkById(500, function ($variations) use ($data, $value, $previewLimit, &$matched, &$skipped, &$sample, &$updates): void {
             foreach ($variations as $variation) {
-                $source = $data['mode'] === 'percent_below_retail'
+                $source = str_ends_with($data['mode'], '_retail')
                     ? $variation->selling_price
                     : ($variation->supply_price ?? $variation->wholesale_price);
                 if ($source === null) {
@@ -535,18 +547,20 @@ class TradeController extends Controller
                     continue;
                 }
                 $sourceMoney = Money::of($source);
-                $new = match ($data['mode']) {
-                    'fixed_below_supply' => $sourceMoney->minus(Money::of($value)),
-                    default => $sourceMoney->times(bcsub('1', bcdiv($value, '100', 6), 6)),
-                };
-                if (! $new->isPositive()) {
+                $new = str_starts_with($data['mode'], 'fixed')
+                    ? $sourceMoney->minus(Money::of($value))
+                    : $sourceMoney->times(bcsub('1', bcdiv($value, '100', 6), 6));
+                // Invalid: non-positive, or reseller base at/above retail
+                // (reseller could never earn). Retail price is never written.
+                if (! $new->isPositive()
+                    || ($variation->selling_price !== null && ! $new->lessThan(Money::of($variation->selling_price)))) {
                     $skipped++;
 
                     continue;
                 }
                 $matched++;
                 $updates[$variation->id] = $new->value();
-                if (count($sample) < 10) {
+                if (count($sample) < $previewLimit) {
                     $sample[] = [
                         'product_variation_id' => $variation->id,
                         'sku' => $variation->sku,
@@ -569,7 +583,7 @@ class TradeController extends Controller
                 $request->user(),
                 null,
                 ['mode' => $data['mode'], 'value' => $value, 'only_missing' => $onlyMissing,
-                    'updated' => $matched, 'skipped' => $skipped, 'sample' => $sample],
+                    'updated' => $matched, 'skipped' => $skipped, 'category_id' => $data['category_id'] ?? null, 'product_ids' => $data['product_ids'] ?? null, 'variation_ids' => $data['variation_ids'] ?? null, 'sample' => array_slice($sample, 0, 10)],
                 ['trade', 'bulk_reseller_price'],
             );
         }

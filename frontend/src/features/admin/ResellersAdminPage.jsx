@@ -124,7 +124,7 @@ function SettingsCard() {
 
 function BulkPriceCard() {
   const toast = useToast()
-  const [form, setForm] = useState({ mode: 'percent_below_supply', value: '', only_missing: false })
+  const [form, setForm] = useState({ mode: 'percent_below_supply', value: '', only_missing: false, category_id: '' })
   const [preview, setPreview] = useState(null)
   const [applied, setApplied] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -142,6 +142,8 @@ function BulkPriceCard() {
         mode: form.mode,
         value: Number(form.value),
         only_missing: form.only_missing,
+        category_id: form.category_id ? Number(form.category_id) : null,
+        preview_limit: 500,
         dry_run: dryRun,
       })
       if (dryRun) {
@@ -181,12 +183,18 @@ function BulkPriceCard() {
               <option value="percent_below_supply">Percent below supply price</option>
               <option value="fixed_below_supply">Fixed ৳ below supply price</option>
               <option value="percent_below_retail">Percent below retail price</option>
+              <option value="fixed_below_retail">Fixed ৳ below retail price</option>
             </select>
           </label>
           <label className="text-sm font-medium text-ink-700">
-            {form.mode === 'fixed_below_supply' ? 'Value (৳)' : 'Value (%)'}
+            {form.mode.startsWith('fixed') ? 'Value (৳)' : 'Value (%)'}
             <input className={`${inputCls} mt-1 block w-32`} type="number" min="0" step="0.01" required
               value={form.value} onChange={(e) => change({ ...form, value: e.target.value })} />
+          </label>
+          <label className="text-sm font-medium text-ink-700">Category ID (optional)
+            <input className={`${inputCls} mt-1 block w-32`} type="number" min="1"
+              placeholder="All categories" value={form.category_id}
+              onChange={(e) => change({ ...form, category_id: e.target.value })} />
           </label>
           <label className="flex items-center gap-2 pb-2 text-sm text-ink-700">
             <input type="checkbox" checked={form.only_missing}
@@ -203,7 +211,7 @@ function BulkPriceCard() {
               {applied
                 ? <>Updated <span className="font-semibold text-ink-900">{result.updated}</span> variations.</>
                 : <>Preview: <span className="font-semibold text-ink-900">{result.matched}</span> matched.</>}
-              {' '}Skipped {result.skipped} (no source price or result not positive).
+              {' '}Skipped {result.skipped} (no source price, result not positive, or at/above retail).
             </p>
             {(result.sample ?? []).length > 0 && (
               <div className="mt-3 overflow-x-auto">
@@ -227,7 +235,7 @@ function BulkPriceCard() {
                     ))}
                   </tbody>
                 </table>
-                <p className="mt-1 text-xs text-ink-500">Sample of the first {result.sample.length} matched variations.</p>
+                <p className="mt-1 text-xs text-ink-500">Showing {result.sample.length} of {result.matched} matched variations.</p>
               </div>
             )}
           </div>

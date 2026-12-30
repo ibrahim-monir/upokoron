@@ -64,6 +64,7 @@ class ChartOfAccountsSeeder extends Seeder
         // hides a real obligation to customers.
         ['2130', 'Reward Points Liability', 'current_liability', 'reward_liability', false, '2100'],
         ['2140', 'Affiliate Commission Payable', 'current_liability', 'affiliate_payable', false, '2100'],
+        ['2145', 'Reseller Earnings Payable', 'current_liability', 'reseller_payable', false, '2100'],
         ['2150', 'Store Credit Liability', 'current_liability', 'store_credit', false, '2100'],
         ['2160', 'VAT Payable', 'current_liability', 'vat_payable', false, '2100'],
         ['2170', 'Salary Payable', 'current_liability', 'salary_payable', false, '2100'],

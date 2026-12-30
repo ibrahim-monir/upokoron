@@ -282,6 +282,21 @@ class OrderStatusService
         }
 
         /*
+         * Dropship: the customer pays the reseller's selling price, but our
+         * revenue is only the base price (subtotal). The difference is the
+         * reseller's earning -- money we hold for them, a liability, not
+         * income. Without this line the entry cannot balance.
+         * Bearer=customer: earning = selling - base.
+         * Bearer=reseller: total excludes delivery, so earning = profit - delivery.
+         */
+        if (($order->order_type ?? 'retail') === 'reseller_dropship') {
+            $earning = $total->minus($subtotal)->minus($shipping)->minus($extra)->plus($discount);
+            if ($earning->isPositive()) {
+                $lines[] = JournalLine::credit('reseller_payable', $earning, memo: 'Reseller earning payable');
+            }
+        }
+
+        /*
          * Cost of the goods, from the figures frozen when they shipped.
          *
          * Never recalculated. This is the whole reason unit_cost lives on the
