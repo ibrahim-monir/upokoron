@@ -2364,7 +2364,7 @@ export default function ProductFormPage() {
                     step="0.01"
                     min="0"
                     placeholder="0.00"
-                    hint="Bulk price vendors see after login. Blank = Call for price."
+                    hint="Bulk price vendors see after login. Same as Wholesale Price (synced). Blank = Call for price."
                     error={errors.supply_price?.message}
                     {...register('supply_price')}
                   />
@@ -2372,7 +2372,7 @@ export default function ProductFormPage() {
 
                 <div className="grid gap-5 md:grid-cols-3">
                   <Field label="Wholesale Price" type="number" step="0.01" min="0" placeholder="0.00"
-                    hint="Approved wholesalers only. Blank = not offered."
+                    hint="Same as Supply Vendor price (synced). Online wholesale pays delivery; Supply delivery is free."
                     error={errors.wholesale_price?.message} {...register('wholesale_price')} />
                   <Field label="Reseller Price" type="number" step="0.01" min="0" placeholder="0.00"
                     hint="Approved resellers only. Blank = not offered."

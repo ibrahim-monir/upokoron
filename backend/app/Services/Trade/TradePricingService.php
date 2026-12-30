@@ -34,7 +34,11 @@ class TradePricingService
             return Money::of($tier->unit_price);
         }
 
-        $flat = $customerType === 'wholesale' ? $variation->wholesale_price : $variation->reseller_price;
+        // Wholesale (online) and Supply (offline) share one price: the supply
+        // price is the source of truth, wholesale_price is its mirror.
+        $flat = $customerType === 'wholesale'
+            ? ($variation->supply_price ?? $variation->wholesale_price)
+            : $variation->reseller_price;
 
         return $flat === null ? null : Money::of($flat);
     }
