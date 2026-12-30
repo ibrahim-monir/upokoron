@@ -40,7 +40,25 @@ class TradePricingService
             ? ($variation->supply_price ?? $variation->wholesale_price)
             : $variation->reseller_price;
 
-        return $flat === null ? null : Money::of($flat);
+        if ($flat === null) {
+            return null;
+        }
+
+        $price = Money::of($flat);
+
+        // Default bulk tiers (owner decision 30 Dec 2026): wholesale orders
+        // of 20+ pcs get 3% off the synced price, 50+ pcs get 5% off.
+        // A product-wise tier row above always overrides these defaults.
+        if ($customerType === 'wholesale') {
+            if ($quantity >= 50) {
+                return $price->times('0.95');
+            }
+            if ($quantity >= 20) {
+                return $price->times('0.97');
+            }
+        }
+
+        return $price;
     }
 
     /** @return array{min: Money, max: Money} selling-price bounds for a reseller line */

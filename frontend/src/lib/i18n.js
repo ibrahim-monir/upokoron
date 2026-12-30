@@ -67,7 +67,7 @@ const STRINGS = {
   'trade.faqW1q': { en: "Who can apply?", bn: "কারা আবেদন করতে পারবেন?" },
   'trade.faqW1a': { en: "Any shopkeeper in Bangladesh. Trade licence is optional.", bn: "বাংলাদেশের যেকোনো দোকানদার। ট্রেড লাইসেন্স ঐচ্ছিক।" },
   'trade.faqW2q': { en: "What is the minimum order?", bn: "সর্বনিম্ন অর্ডার কত?" },
-  'trade.faqW2a': { en: "5 pcs per product (or the product MOQ) and ৳3,000 subtotal.", bn: "প্রতি পণ্যে ৫টি (বা পণ্যের MOQ) এবং মোট ৳৩,০০০।" },
+  'trade.faqW2a': { en: "5 pcs per product (or the product MOQ) and ৳3,000 subtotal. Bulk tiers: 20+ pcs 3% off, 50+ pcs 5% off.", bn: "প্রতি পণ্যে ৫টি (বা পণ্যের MOQ) এবং মোট ৳৩,০০০। বাল্ক টিয়ার: ২০+ পিসে ৩% ছাড়, ৫০+ পিসে ৫% ছাড়।" },
   'trade.faqW3q': { en: "How do I pay?", bn: "পেমেন্ট কীভাবে?" },
   'trade.faqW3a': { en: "Cash on delivery or prepaid. Delivery charge is separate.", bn: "ক্যাশ অন ডেলিভারি বা অগ্রিম। ডেলিভারি চার্জ আলাদা।" },
   'trade.faqR1q': { en: "Do I need stock?", bn: "স্টক রাখতে হবে কি?" },
