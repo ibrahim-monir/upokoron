@@ -31,6 +31,8 @@ class WholesaleResellerTest extends TestCase
         parent::setUp();
         $this->seed(UnitSeeder::class);
         $this->seed(ShippingZoneSeeder::class);
+        // Existing flows assume open registration; pilot gate tested separately.
+        app(\App\Services\Support\SettingsService::class)->set('trade_reseller_registration_open', true);
 
         $product = Product::factory()->create(['name' => 'Trade Widget']);
         $this->variation = ProductVariation::create([
@@ -165,6 +167,11 @@ class WholesaleResellerTest extends TestCase
             'order_type' => 'reseller_dropship',
             'items' => [['product_variation_id' => $this->variation->id, 'quantity' => 2, 'selling_price' => '800.00']],
         ]);
+        $this->postJson('/api/v1/shop/trade/orders', $payload)
+            ->assertStatus(409)->assertJsonPath('code', 'selling_price_out_of_bounds');
+
+        // Above max (1500) is also rejected server-side.
+        $payload['items'][0]['selling_price'] = '1600.00';
         $this->postJson('/api/v1/shop/trade/orders', $payload)
             ->assertStatus(409)->assertJsonPath('code', 'selling_price_out_of_bounds');
 

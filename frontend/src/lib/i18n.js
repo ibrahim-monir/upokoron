@@ -94,6 +94,8 @@ const STRINGS = {
   'trade.tradeLicense': { en: "Trade licence (optional)", bn: "ট্রেড লাইসেন্স (ঐচ্ছিক)" },
   'trade.nidOptional': { en: "NID (optional)", bn: "এনআইডি (ঐচ্ছিক)" },
   'trade.termsAgree': { en: "I agree to the trade terms", bn: "আমি ট্রেড শর্তে সম্মত" },
+  'trade.invitationOnly': { en: "Reseller registration is currently invitation-only. If you received an invite code, enter it below. Phone verification is done manually by our team (call/WhatsApp) until OTP is available.", bn: "রিসেলার রেজিস্ট্রেশন এখন শুধু আমন্ত্রণে। ইনভাইট কোড পেয়ে থাকলে নিচে দিন। OTP না আসা পর্যন্ত ফোন যাচাই আমাদের টিম কল/WhatsApp-এ ম্যানুয়ালি করবে।" },
+  'trade.inviteCode': { en: "Invite code", bn: "ইনভাইট কোড" },
   'trade.submitApplication': { en: "Submit application", bn: "আবেদন জমা দিন" },
   'trade.applied': { en: "Application received. We will review and notify you.", bn: "আবেদন পেয়েছি। যাচাই করে জানানো হবে।" },
   'trade.failed': { en: "Something went wrong.", bn: "কিছু একটা সমস্যা হয়েছে।" },

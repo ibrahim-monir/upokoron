@@ -92,10 +92,17 @@ export function TradeRegisterPage({ type }) {
   const [form, setForm] = useState({
     name: user?.name ?? '', phone: user?.phone ?? '', email: user?.email ?? '', password: '',
     business_name: '', business_type: '', district: '', thana: '', address: '',
-    payment_method: 'bkash', payment_account: '', trade_license: '', nid: '', facebook_url: '',
+    payment_method: 'bkash', payment_account: '', trade_license: '', nid: '', facebook_url: '', invite_code: '',
     terms: false,
   })
   const [busy, setBusy] = useState(false)
+  const [invitationOnly, setInvitationOnly] = useState(false)
+  useEffect(() => {
+    if (type !== 'reseller') return
+    api.get('/shop/trade/reseller/registration-status')
+      .then((r) => setInvitationOnly(Boolean(r.data?.data?.invitation_only)))
+      .catch(() => {})
+  }, [type])
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
 
   async function submit(e) {
@@ -132,6 +139,11 @@ export function TradeRegisterPage({ type }) {
         {type === 'wholesale' ? t('trade.wholesaleRegister') : t('trade.resellerRegister')}
       </h1>
       <p className="mt-2 text-sm text-ink-600">{t('trade.approvalNote')}</p>
+      {type === 'reseller' && invitationOnly && (
+        <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {t('trade.invitationOnly')}
+        </p>
+      )}
       <form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
         {fields.map(([key, label, required]) => (
           <Field key={key} label={label} required={required}>
@@ -144,6 +156,14 @@ export function TradeRegisterPage({ type }) {
             )}
           </Field>
         ))}
+        {type === 'reseller' && invitationOnly && (
+          <Field label={t('trade.inviteCode')} required>
+            {({ id }) => (
+              <input id={id} className={inputCls} value={form.invite_code}
+                onChange={set('invite_code')} required placeholder="UPK-XXXXXXXX" />
+            )}
+          </Field>
+        )}
         {type === 'reseller' && (
           <Field label={t('trade.paymentMethod')}>
             {({ id }) => (

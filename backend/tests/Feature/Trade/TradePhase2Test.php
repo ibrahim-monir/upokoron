@@ -34,6 +34,8 @@ class TradePhase2Test extends TestCase
         parent::setUp();
         $this->seed(UnitSeeder::class);
         $this->seed(ShippingZoneSeeder::class);
+        // Existing flows assume open registration; pilot gate tested separately.
+        app(\App\Services\Support\SettingsService::class)->set('trade_reseller_registration_open', true);
 
         $product = Product::factory()->create(['name' => 'Trade Widget']);
         $this->variation = ProductVariation::create([

@@ -32,6 +32,12 @@ class TradeSettings
         return $this->settings->bool('trade_dropship_model_enabled', true);
     }
 
+    /** Public reseller registration; off = invitation-only pilot. */
+    public function resellerRegistrationOpen(): bool
+    {
+        return $this->settings->bool('trade_reseller_registration_open', false);
+    }
+
     public function minWithdrawal(): Money
     {
         return Money::of($this->settings->decimal('trade_min_withdrawal', '500'));
@@ -51,6 +57,7 @@ class TradeSettings
             'dropship_model_enabled' => $this->dropshipModelEnabled(),
             'min_withdrawal' => $this->minWithdrawal()->value(),
             'earning_release_days' => $this->earningReleaseDays(),
+            'reseller_registration_open' => $this->resellerRegistrationOpen(),
         ];
     }
 

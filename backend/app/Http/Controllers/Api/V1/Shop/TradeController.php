@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\ResellerCustomer;
 use App\Models\ResellerEarning;
 use App\Models\TradeApplication;
+use App\Models\TradeInviteCode;
 use App\Models\TradeNotification;
 use App\Models\WalletTransaction;
 use App\Models\WithdrawalRequest;
@@ -61,14 +62,47 @@ class TradeController extends Controller
             'nid' => ['nullable', 'string', 'max:40'],
             'facebook_url' => ['nullable', 'url', 'max:255'],
             'terms' => ['accepted'],
+            'invite_code' => ['nullable', 'string', 'max:64'],
         ]);
 
+        // Invitation-only pilot: reseller registration is closed to the
+        // public unless the owner opens it; a valid single-use invite code
+        // always lets an invited applicant through. Wholesale unaffected.
+        $invite = null;
+        if ($type === 'reseller' && ! $this->settings->resellerRegistrationOpen()) {
+            $code = trim((string) ($data['invite_code'] ?? ''));
+            $invite = $code === '' ? null : TradeInviteCode::query()
+                ->where('code', $code)->where('type', 'reseller')->lockForUpdate()->first();
+            if ($invite === null || ! $invite->isUsable()) {
+                throw new BusinessRuleException(
+                    'Reseller registration is currently invitation-only. Please use the invite code you received, or contact us.',
+                    'reseller_registration_invitation_only',
+                    [],
+                    403,
+                );
+            }
+        }
+        unset($data['invite_code']);
+
         $application = $this->applications->apply($type, $data, $request->user());
+
+        if ($invite !== null) {
+            $invite->update(['used_by' => $application->user_id, 'used_at' => now()]);
+        }
 
         return response()->json([
             'message' => 'Application received. We will review and notify you.',
             'data' => $this->applicationPayload($application),
         ], 201);
+    }
+
+    /** Public: is reseller registration open, or invitation-only? */
+    public function registrationStatus(): JsonResponse
+    {
+        return response()->json(['data' => [
+            'reseller_registration_open' => $this->settings->resellerRegistrationOpen(),
+            'invitation_only' => ! $this->settings->resellerRegistrationOpen(),
+        ]]);
     }
 
     /** The signed-in user's trade status for both channels. */

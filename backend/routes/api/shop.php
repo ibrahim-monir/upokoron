@@ -209,6 +209,8 @@ Route::post('orders/{number}/payment-reference', [CheckoutController::class, 'su
 
 // Wholesale / reseller applications. Public like contact, throttled alike;
 // approval is what turns the account into a trade account.
+Route::get('trade/reseller/registration-status', [TradeController::class, 'registrationStatus'])
+    ->name('trade.reseller.registration-status');
 Route::post('trade/{type}/apply', [TradeController::class, 'apply'])
     ->whereIn('type', ['wholesale', 'reseller'])
     ->middleware('throttle:contact')

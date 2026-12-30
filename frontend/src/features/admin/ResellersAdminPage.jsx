@@ -67,6 +67,7 @@ function SettingsCard() {
         dropship_model_enabled: Boolean(settings.data.data.dropship_model_enabled),
         min_withdrawal: settings.data.data.min_withdrawal ?? '',
         earning_release_days: settings.data.data.earning_release_days ?? '',
+        reseller_registration_open: Boolean(settings.data.data.reseller_registration_open),
       })
     }
   }, [settings.data])
@@ -77,6 +78,7 @@ function SettingsCard() {
     ['reseller_enabled', 'Reseller system enabled', 'Off pauses the whole reseller catalog and ordering.'],
     ['stock_model_enabled', 'Stock model enabled', 'Resellers can buy stock at reseller price.'],
     ['dropship_model_enabled', 'Dropship (customer order) model enabled', 'Resellers can order for their customers and earn the difference.'],
+    ['reseller_registration_open', 'Public reseller registration open', 'Off = invitation only (invite code required). Phone verification is manual by call/WhatsApp until OTP is integrated.'],
   ]
 
   return (
@@ -118,6 +120,37 @@ function SettingsCard() {
         </div>
         <Button type="submit">Save settings</Button>
       </form>
+    </Card>
+  )
+}
+
+function InviteCodesCard() {
+  const act = useAct()
+  const codes = useLoad('/admin/trade/invite-codes')
+  return (
+    <Card>
+      <CardHeader title="Reseller invite codes"
+        description="Single-use codes for the invitation-only pilot. Share one code per invited reseller; phone verification is manual (call/WhatsApp) until OTP is integrated." />
+      <div className="space-y-3 p-4">
+        <Button type="button" onClick={() => act(() => api.post('/admin/trade/invite-codes', { count: 1 }), [codes])}>
+          Generate invite code
+        </Button>
+        {(codes.data?.data ?? []).map((c) => (
+          <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 pb-2 text-sm">
+            <p className="text-ink-700">
+              <span className="font-mono font-semibold text-ink-900">{c.code}</span> · {c.status}
+              {c.used_by ? ` · used by ${c.used_by.name} (${c.used_by.phone})` : ''}
+              {c.expires_at ? ` · expires ${dateTime(c.expires_at)}` : ''}
+            </p>
+            {c.status === 'active' && (
+              <Button type="button" onClick={() => act(() => api.post(`/admin/trade/invite-codes/${c.id}/revoke`), [codes])}>
+                Revoke
+              </Button>
+            )}
+          </div>
+        ))}
+        {(codes.data?.data ?? []).length === 0 && <p className="text-sm text-ink-500">No invite codes yet.</p>}
+      </div>
     </Card>
   )
 }
@@ -478,7 +511,7 @@ export default function ResellersAdminPage() {
             onSelect={(m) => setMemberId(m.user.id)} />
         ))}
       {tab === 'withdrawals' && <WithdrawalsCard />}
-      {tab === 'settings' && <SettingsCard />}
+      {tab === 'settings' && (<div className="space-y-5"><SettingsCard /><InviteCodesCard /></div>)}
       {tab === 'bulk-price' && <BulkPriceCard />}
       {tab === 'notifications' && <NotificationsCard />}
       {tab === 'report' && <ReportCard type="reseller" title="Reseller report" />}

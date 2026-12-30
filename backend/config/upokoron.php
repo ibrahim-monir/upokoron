@@ -445,6 +445,8 @@ return [
             'trade_dropship_model_enabled' => true,
             'trade_min_withdrawal' => '500',
             'trade_earning_release_days' => 7,
+            // Invitation-only pilot: public reseller registration closed by default.
+            'trade_reseller_registration_open' => false,
         ],
     ],
 

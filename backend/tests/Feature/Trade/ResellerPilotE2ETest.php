@@ -42,6 +42,8 @@ class ResellerPilotE2ETest extends TestCase
         parent::setUp();
         $this->seed(UnitSeeder::class);
         $this->seed(ShippingZoneSeeder::class);
+        // Existing flows assume open registration; pilot gate tested separately.
+        app(\App\Services\Support\SettingsService::class)->set('trade_reseller_registration_open', true);
         $this->seed(ChartOfAccountsSeeder::class);
         $this->seed(FiscalYearSeeder::class);
         $this->seed(PaymentMethodSeeder::class);
@@ -104,7 +106,8 @@ class ResellerPilotE2ETest extends TestCase
         // 2. Catalog shows base/min/max, never cost price.
         $this->actingAs($reseller->fresh());
         $catalog = $this->getJson('/api/v1/shop/trade/reseller/catalog')->assertOk();
-        $catalog->assertDontSee('cost_price')->assertDontSee('400.00');
+        $catalog->assertDontSee('cost_price')->assertDontSee('400.00')
+            ->assertDontSee('wholesale_price')->assertDontSee('supply_price')->assertDontSee('700.00');
         $this->assertSame('800.00', $catalog->json('data.0.variations.0.trade_price'));
 
         // 3. Saved customer + COD dropship order, customer bears delivery.

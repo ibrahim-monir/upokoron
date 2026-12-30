@@ -13,6 +13,7 @@ use App\Models\ProductPriceTier;
 use App\Models\ProductVariation;
 use App\Models\ResellerEarning;
 use App\Models\TradeApplication;
+use App\Models\TradeInviteCode;
 use App\Models\TradeNotification;
 use App\Models\User;
 use App\Models\WalletTransaction;
@@ -279,6 +280,68 @@ class TradeController extends Controller
         ]]);
     }
 
+    /* ---------------- invite codes + phone verification ---------------- */
+
+    public function inviteCodes(): JsonResponse
+    {
+        $codes = TradeInviteCode::query()->with(['usedBy:id,name,phone', 'creator:id,name'])
+            ->latest('id')->limit(200)->get();
+        return response()->json(['data' => $codes->map(fn (TradeInviteCode $c): array => $this->invitePayload($c))->all()]);
+    }
+
+    public function storeInviteCode(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'expires_at' => ['nullable', 'date', 'after:now'],
+            'count' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+        $created = collect(range(1, $data['count'] ?? 1))->map(fn () => TradeInviteCode::create([
+            'code' => TradeInviteCode::generateCode(),
+            'type' => 'reseller',
+            'expires_at' => $data['expires_at'] ?? null,
+            'created_by' => $request->user()->id,
+        ]));
+        $this->audit->record(AuditEvent::Created, $request->user(), null,
+            ['codes' => $created->pluck('code')->all()], ['trade', 'invite_codes']);
+        return response()->json(['data' => $created->map(fn (TradeInviteCode $c): array => $this->invitePayload($c))->all()], 201);
+    }
+
+    public function revokeInviteCode(Request $request, TradeInviteCode $inviteCode): JsonResponse
+    {
+        if ($inviteCode->used_at === null && $inviteCode->revoked_at === null) {
+            $inviteCode->update(['revoked_at' => now()]);
+            $this->audit->record(AuditEvent::Updated, $request->user(),
+                ['code' => $inviteCode->code, 'revoked_at' => null],
+                ['code' => $inviteCode->code, 'revoked_at' => $inviteCode->revoked_at?->toIso8601String()],
+                ['trade', 'invite_codes']);
+        }
+        return response()->json(['data' => $this->invitePayload($inviteCode->fresh())]);
+    }
+
+    /** Manual phone verification (OTP not integrated; verify by call/WhatsApp). */
+    public function setPhoneVerified(Request $request, TradeApplication $application): JsonResponse
+    {
+        $data = $request->validate(['verified' => ['required', 'boolean']]);
+        $application->update($data['verified']
+            ? ['phone_verified_at' => now(), 'phone_verified_by' => $request->user()->id]
+            : ['phone_verified_at' => null, 'phone_verified_by' => null]);
+        return response()->json(['data' => $this->applicationPayload($application->fresh()->load('user:id,name,email,phone'))]);
+    }
+
+    private function invitePayload(TradeInviteCode $c): array
+    {
+        return [
+            'id' => $c->id, 'code' => $c->code, 'type' => $c->type,
+            'status' => $c->used_at ? 'used' : ($c->revoked_at ? 'revoked' : ($c->expires_at?->isPast() ? 'expired' : 'active')),
+            'used_by' => $c->relationLoaded('usedBy') ? $c->usedBy : null,
+            'used_at' => $c->used_at?->toIso8601String(),
+            'expires_at' => $c->expires_at?->toIso8601String(),
+            'revoked_at' => $c->revoked_at?->toIso8601String(),
+            'created_by' => $c->relationLoaded('creator') ? $c->creator : null,
+            'created_at' => $c->created_at?->toIso8601String(),
+        ];
+    }
+
     /* ---------------- settings ---------------- */
 
     public function tradeSettings(): JsonResponse
@@ -294,6 +357,7 @@ class TradeController extends Controller
             'dropship_model_enabled' => ['nullable', 'boolean'],
             'min_withdrawal' => ['nullable', 'numeric', 'min:0'],
             'earning_release_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'reseller_registration_open' => ['nullable', 'boolean'],
         ]);
 
         $before = $this->tradeSettings->flags();
@@ -303,6 +367,7 @@ class TradeController extends Controller
             'dropship_model_enabled' => 'trade_dropship_model_enabled',
             'min_withdrawal' => 'trade_min_withdrawal',
             'earning_release_days' => 'trade_earning_release_days',
+            'reseller_registration_open' => 'trade_reseller_registration_open',
         ];
         $values = [];
         foreach ($map as $field => $key) {
@@ -674,6 +739,8 @@ class TradeController extends Controller
             'trade_license' => $a->trade_license, 'facebook_url' => $a->facebook_url,
             'rejection_reason' => $a->rejection_reason,
             'internal_notes' => $a->internal_notes,
+            'phone_verified_at' => $a->phone_verified_at?->toIso8601String(),
+            'phone_verified_by' => $a->phone_verified_by,
             'user' => $a->user,
             'history' => $a->relationLoaded('history') ? $a->history->map(fn ($h): array => [
                 'from_status' => $h->from_status, 'to_status' => $h->to_status,

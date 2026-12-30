@@ -110,6 +110,11 @@ export function ApplicationsCard({ type, title }) {
                   {a.thana ? `, ${a.thana}` : ''} · {a.address}
                 </p>
                 {a.payment_account && <p className="text-ink-600">{a.payment_method}: {a.payment_account}</p>}
+                <p className="text-xs text-ink-500">
+                  {a.phone_verified_at
+                    ? `Phone verified manually ${dateTime(a.phone_verified_at)}`
+                    : 'Phone not verified yet — OTP is not integrated; verify by call/WhatsApp.'}
+                </p>
                 {a.rejection_reason && <p className="text-red-600">{a.rejection_reason}</p>}
                 {a.internal_notes && (
                   <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">
@@ -131,6 +136,12 @@ export function ApplicationsCard({ type, title }) {
                 <textarea className={inputCls} rows="2" placeholder="Internal notes (admin only, never shown to the applicant)"
                   value={internalNotes} onChange={(e) => setInternalNotes(e.target.value)} />
                 <div className="flex flex-wrap gap-2">
+                  <Button type="button" onClick={() => act(
+                    () => api.put(`/admin/trade/applications/${a.id}/phone-verified`, { verified: !a.phone_verified_at }),
+                    [applications],
+                  )}>
+                    {a.phone_verified_at ? 'Unmark phone verified' : 'Mark phone verified manually'}
+                  </Button>
                   {REVIEW_ACTIONS
                     .filter(([action]) => !(action === 'reactivate' && a.status !== 'suspended'))
                     .filter(([action]) => !(action === 'approve' && a.status === 'approved'))

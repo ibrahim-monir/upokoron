@@ -324,6 +324,7 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.access'])->group(fun
         Route::get('trade/price-tiers', [TradeController::class, 'tiers'])->name('trade.tiers.index');
         Route::get('trade/tier-settings', [TradeController::class, 'tierSettings'])->name('trade.tier-settings');
         Route::get('trade/settings', [TradeController::class, 'tradeSettings'])->name('trade.settings');
+        Route::get('trade/invite-codes', [TradeController::class, 'inviteCodes'])->name('trade.invite-codes.index');
         Route::get('trade/withdrawals', [TradeController::class, 'withdrawals'])->name('trade.withdrawals');
         Route::get('trade/notifications', [TradeController::class, 'notifications'])->name('trade.notifications.index');
         Route::post('trade/notifications/read-all', [TradeController::class, 'readAllNotifications'])->name('trade.notifications.read-all');
@@ -339,6 +340,9 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.access'])->group(fun
         Route::put('trade/orders/{order}/tracking', [TradeController::class, 'updateTracking'])->name('trade.orders.tracking');
         Route::post('trade/earnings/{earning}/reverse', [TradeController::class, 'reverseEarning'])->name('trade.earnings.reverse');
         Route::put('trade/settings', [TradeController::class, 'updateTradeSettings'])->name('trade.settings.update');
+        Route::post('trade/invite-codes', [TradeController::class, 'storeInviteCode'])->name('trade.invite-codes.store');
+        Route::post('trade/invite-codes/{inviteCode}/revoke', [TradeController::class, 'revokeInviteCode'])->name('trade.invite-codes.revoke');
+        Route::put('trade/applications/{application}/phone-verified', [TradeController::class, 'setPhoneVerified'])->name('trade.applications.phone-verified');
         Route::post('trade/bulk-reseller-price', [TradeController::class, 'bulkResellerPrice'])->name('trade.bulk-reseller-price');
     });
     Route::post('trade/withdrawals/{withdrawal}/review', [TradeController::class, 'reviewWithdrawal'])
