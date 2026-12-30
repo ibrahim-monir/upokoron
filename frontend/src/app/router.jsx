@@ -39,7 +39,7 @@ import { AccountPage } from '../features/auth/AccountPage'
 import { AdminLoginPage } from '../features/auth/AdminLoginPage'
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
-import { BulkOrderPage, TradeDashboardPage, TradeLandingPage, TradeRegisterPage } from '../features/trade/TradePages'
+import { BulkOrderPage, ResellerPanelPage, TradeLandingPage, TradeRegisterPage, WholesalePanelPage } from '../features/trade/TradePages'
 
 /*
  * The whole admin panel is lazy. A customer browsing the shop should never
@@ -99,11 +99,15 @@ export const router = createBrowserRouter([
       { path: 'reseller/register', element: <TradeRegisterPage type="reseller" /> },
       {
         path: 'wholesale/dashboard',
-        element: (<RequireAuth><TradeDashboardPage type="wholesale" /></RequireAuth>),
+        element: (<RequireAuth><WholesalePanelPage /></RequireAuth>),
       },
       {
         path: 'reseller',
-        element: (<RequireAuth><TradeDashboardPage type="reseller" /></RequireAuth>),
+        element: (<RequireAuth><ResellerPanelPage /></RequireAuth>),
+      },
+      {
+        path: 'reseller/dashboard',
+        element: (<RequireAuth><ResellerPanelPage /></RequireAuth>),
       },
       { path: 'checkout', element: <CheckoutPage /> },
 
@@ -316,6 +320,14 @@ export const router = createBrowserRouter([
       {
         path: 'trade',
         element: guarded('trade.view', lazyAdmin(() => import('../features/admin/TradePage'))),
+      },
+      {
+        path: 'wholesale',
+        element: guarded('trade.view', lazyAdmin(() => import('../features/admin/WholesaleAdminPage'))),
+      },
+      {
+        path: 'resellers',
+        element: guarded('trade.view', lazyAdmin(() => import('../features/admin/ResellersAdminPage'))),
       },
 
       /*

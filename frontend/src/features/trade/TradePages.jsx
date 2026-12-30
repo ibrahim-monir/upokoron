@@ -338,7 +338,7 @@ function CatalogOrder({ type }) {
   )
 }
 
-function MyOrders() {
+function MyOrders({ types }) {
   const { t } = useTranslation()
   const toast = useToast()
   const { data, reload } = useApi('/shop/trade/orders')
@@ -351,9 +351,10 @@ function MyOrders() {
       toast.error(err instanceof ApiError ? err.message : t('trade.failed'))
     }
   }
+  const orders = (data?.data ?? []).filter((o) => !types || types.includes(o.order_type))
   return (
     <div className="space-y-3">
-      {(data?.data ?? []).map((o) => (
+      {orders.map((o) => (
         <Card key={o.id} className="p-4 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
             <span className="font-semibold text-ink-900">#{o.number} · {o.order_type}</span>
@@ -372,7 +373,7 @@ function MyOrders() {
           )}
         </Card>
       ))}
-      {(data?.data ?? []).length === 0 && <p className="text-ink-500">{t('trade.noOrders')}</p>}
+      {orders.length === 0 && <p className="text-ink-500">{t('trade.noOrders')}</p>}
     </div>
   )
 }
@@ -442,32 +443,108 @@ function Wallet() {
   )
 }
 
-export function TradeDashboardPage({ type }) {
+/*
+ * Two separate panels, not one dashboard with a type switch: the wholesale
+ * panel is a shopkeeper's bulk-buying desk, the reseller panel is an online
+ * seller's earning desk. Each checks only its own channel approval and
+ * shows only its own catalog, orders and tools.
+ */
+
+function PanelGate({ type, children }) {
+  const { t } = useTranslation()
+  const me = useApi('/shop/trade/me')
+  if (me.loading && !me.data) return <p className="py-8 text-ink-600">{t('trade.loading')}</p>
+
+  const role = type === 'wholesale' ? 'wholesale_customer' : 'reseller'
+  const approved = (me.data?.data?.roles ?? []).includes(role)
+  if (approved) return children
+
+  const application = (me.data?.data?.applications ?? []).find((a) => a.type === type)
+  const registerPath = type === 'wholesale' ? '/wholesale/register' : '/reseller/register'
+  let message = t(type === 'wholesale' ? 'trade.wholesaleNotApplied' : 'trade.resellerNotApplied')
+  if (application?.status === 'pending') {
+    message = t(type === 'wholesale' ? 'trade.wholesalePending' : 'trade.resellerPending')
+  } else if (application?.status === 'rejected') {
+    message = `${t('trade.applicationRejected')}${application.rejection_reason ? ` ${application.rejection_reason}` : ''}`
+  } else if (application?.status === 'suspended') {
+    message = t('trade.accountSuspended')
+  }
+
+  return (
+    <Card className="p-6">
+      <p className="font-medium text-ink-900">{message}</p>
+      {application?.status !== 'pending' && application?.status !== 'suspended' && (
+        <Link to={registerPath}
+          className="mt-4 inline-block rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white">
+          {t('trade.applyNow')}
+        </Link>
+      )}
+    </Card>
+  )
+}
+
+function PanelTabs({ tabs, tab, setTab, accent }) {
+  return (
+    <div className="mt-5 flex flex-wrap gap-2">
+      {tabs.map(([value, label]) => (
+        <button key={value} type="button" onClick={() => setTab(value)}
+          style={tab === value ? { backgroundColor: accent } : undefined}
+          className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab === value ? 'text-white' : 'border border-ink-200 text-ink-700'}`}>
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function WholesalePanelPage() {
   const { t } = useTranslation()
   const [tab, setTab] = useState('catalog')
-  const tabs = [
-    ['catalog', t('trade.catalog')],
-    ['orders', t('trade.myOrders')],
-    ...(type === 'reseller' ? [['wallet', t('trade.wallet')]] : []),
-  ]
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-2xl font-bold text-ink-900">
-        {type === 'wholesale' ? t('trade.wholesaleDashboard') : t('trade.resellerDashboard')}
-      </h1>
-      <div className="mt-4 flex gap-2">
-        {tabs.map(([value, label]) => (
-          <button key={value} type="button" onClick={() => setTab(value)}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab === value ? 'bg-brand-600 text-white' : 'border border-ink-200 text-ink-700'}`}>
-            {label}
-          </button>
-        ))}
+      <div className="rounded-2xl p-6 text-white" style={{ background: 'linear-gradient(120deg,#0a1f44,#123a7d)' }}>
+        <p className="text-xs font-semibold uppercase tracking-widest text-white/70">{t('trade.wholesale')}</p>
+        <h1 className="mt-1 text-2xl font-bold">{t('trade.wholesalePanel')}</h1>
+        <p className="mt-1 text-sm text-white/85">{t('trade.wholesalePanelSub')}</p>
+        <p className="mt-3 inline-block rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium">{t('trade.tierInfo')}</p>
       </div>
-      <div className="mt-6">
-        {tab === 'catalog' && <CatalogOrder type={type} />}
-        {tab === 'orders' && <MyOrders />}
-        {tab === 'wallet' && <Wallet />}
+      <PanelGate type="wholesale">
+        <PanelTabs accent="#0a1f44" tab={tab} setTab={setTab} tabs={[
+          ['catalog', t('trade.wholesaleCatalog')],
+          ['orders', t('trade.myWholesaleOrders')],
+        ]} />
+        <div className="mt-6">
+          {tab === 'catalog' && <CatalogOrder type="wholesale" />}
+          {tab === 'orders' && <MyOrders types={['wholesale']} />}
+        </div>
+      </PanelGate>
+    </div>
+  )
+}
+
+export function ResellerPanelPage() {
+  const { t } = useTranslation()
+  const [tab, setTab] = useState('catalog')
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className="rounded-2xl p-6 text-white" style={{ background: 'linear-gradient(120deg,#7a1f12,#c2410c)' }}>
+        <p className="text-xs font-semibold uppercase tracking-widest text-white/70">{t('trade.reseller')}</p>
+        <h1 className="mt-1 text-2xl font-bold">{t('trade.resellerPanel')}</h1>
+        <p className="mt-1 text-sm text-white/85">{t('trade.resellerPanelSub')}</p>
+        <p className="mt-3 inline-block rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium">{t('trade.profitInfo')}</p>
       </div>
+      <PanelGate type="reseller">
+        <PanelTabs accent="#c2410c" tab={tab} setTab={setTab} tabs={[
+          ['catalog', t('trade.resellerCatalog')],
+          ['orders', t('trade.myResellerOrders')],
+          ['wallet', t('trade.wallet')],
+        ]} />
+        <div className="mt-6">
+          {tab === 'catalog' && <CatalogOrder type="reseller" />}
+          {tab === 'orders' && <MyOrders types={['reseller_stock', 'reseller_dropship']} />}
+          {tab === 'wallet' && <Wallet />}
+        </div>
+      </PanelGate>
     </div>
   )
 }

@@ -149,7 +149,8 @@ const SECTIONS = [
       },
       { to: '/admin/faqs', icon: HelpCircle, label: 'FAQ', can: 'faqs.manage' },
       { to: '/admin/rewards', icon: Gift, label: 'Reward Points', can: 'rewards.view' },
-      { to: '/admin/trade', icon: Store, label: 'Wholesale & Resellers', can: 'trade.view' },
+      { to: '/admin/wholesale', icon: Store, label: 'Wholesale Panel', can: 'trade.view' },
+      { to: '/admin/resellers', icon: Users, label: 'Reseller Panel', can: 'trade.view' },
     ],
   },
   {
