@@ -97,6 +97,26 @@ class TradeController extends Controller
                     $base = $this->pricing->priceFor($variation, $type, $this->pricing->moq($variation));
                     $bounds = $base === null ? null : $this->pricing->sellingBounds($variation, $base);
 
+                    if ($type === 'wholesale' && ! $variation->supply_visible) {
+                        return null; // online wholesale mirrors the Supply-enabled set
+                    }
+
+                    $manualTiers = $variation->priceTiers
+                        ->where('customer_type', $type)->where('is_active', true)
+                        ->sortBy('min_qty')->values();
+                    $tiers = $manualTiers->map(fn ($tier): array => [
+                        'min_qty' => $tier->min_qty,
+                        'max_qty' => $tier->max_qty,
+                        'unit_price' => $tier->unit_price,
+                    ])->all();
+                    if ($type === 'wholesale' && $base !== null && $manualTiers->isEmpty()) {
+                        // Default bulk tiers, computed from the synced price.
+                        $tiers = [
+                            ['min_qty' => 20, 'max_qty' => 49, 'unit_price' => $this->pricing->priceFor($variation, $type, 20)?->value()],
+                            ['min_qty' => 50, 'max_qty' => null, 'unit_price' => $this->pricing->priceFor($variation, $type, 50)?->value()],
+                        ];
+                    }
+
                     return [
                         'id' => $variation->id,
                         'sku' => $variation->sku,
@@ -106,17 +126,10 @@ class TradeController extends Controller
                         'min_selling_price' => $bounds['min']->value() ?? null,
                         'max_selling_price' => $bounds['max']->value() ?? null,
                         'moq' => $this->pricing->moq($variation),
-                        'tiers' => $variation->priceTiers
-                            ->where('customer_type', $type)->where('is_active', true)
-                            ->sortBy('min_qty')->values()
-                            ->map(fn ($tier): array => [
-                                'min_qty' => $tier->min_qty,
-                                'max_qty' => $tier->max_qty,
-                                'unit_price' => $tier->unit_price,
-                            ])->all(),
+                        'tiers' => $tiers,
                         'available_quantity' => $variation->inventory?->available()->value() ?? '0.000',
                     ];
-                })->filter(fn (array $v): bool => $v['trade_price'] !== null)->values()->all(),
+                })->filter(fn (?array $v): bool => $v !== null && $v['trade_price'] !== null)->values()->all(),
             ])->filter(fn (array $p): bool => $p['variations'] !== [])->values()->all(),
             'meta' => ['current_page' => $products->currentPage(), 'last_page' => $products->lastPage(), 'total' => $products->total()],
         ]);

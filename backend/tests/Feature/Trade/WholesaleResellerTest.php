@@ -39,6 +39,8 @@ class WholesaleResellerTest extends TestCase
             'selling_price' => '1000.00',
             'cost_price' => '400.00',
             'wholesale_price' => '700.00',
+            'supply_price' => '700.00',
+            'supply_visible' => true,
             'reseller_price' => '800.00',
             'min_selling_price' => '850.00',
             'max_selling_price' => '1500.00',

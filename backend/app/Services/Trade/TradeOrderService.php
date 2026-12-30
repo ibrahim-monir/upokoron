@@ -65,6 +65,14 @@ class TradeOrderService
             }
             $quantity = (int) $line['quantity'];
 
+            if ($orderType === 'wholesale' && ! $variation->supply_visible) {
+                throw new BusinessRuleException(
+                    "{$variation->sku} is not enabled for wholesale.",
+                    'not_wholesale_enabled',
+                    ['sku' => $variation->sku],
+                );
+            }
+
             if ($orderType === 'wholesale' && $quantity < $this->pricing->moq($variation)) {
                 throw new BusinessRuleException(
                     "Minimum order quantity for {$variation->sku} is {$this->pricing->moq($variation)}.",
