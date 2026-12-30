@@ -249,6 +249,10 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
     Route::get('trade/me', [TradeController::class, 'me'])->name('trade.me');
     Route::get('trade/{type}/catalog', [TradeController::class, 'catalog'])
         ->whereIn('type', ['wholesale', 'reseller'])->name('trade.catalog');
+    Route::get('trade/{type}/profile', [TradeController::class, 'profile'])
+        ->whereIn('type', ['wholesale', 'reseller'])->name('trade.profile');
+    Route::put('trade/{type}/profile', [TradeController::class, 'updateProfile'])
+        ->whereIn('type', ['wholesale', 'reseller'])->name('trade.profile.update');
     Route::post('trade/orders', [TradeController::class, 'storeOrder'])->name('trade.orders.store');
     Route::get('trade/orders', [TradeController::class, 'myOrders'])->name('trade.orders.index');
     Route::post('trade/orders/{order}/cancel', [TradeController::class, 'cancelOrder'])->name('trade.orders.cancel');

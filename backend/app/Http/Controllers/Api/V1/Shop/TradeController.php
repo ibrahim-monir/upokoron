@@ -18,6 +18,7 @@ use App\Services\Trade\TradePricingService;
 use App\Services\Trade\WalletService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -263,6 +264,92 @@ class TradeController extends Controller
         $withdrawal = $this->wallet->requestWithdrawal($request->user(), $data);
 
         return response()->json(['data' => $this->withdrawalPayload($withdrawal)], 201);
+    }
+
+    /** The approved channel's own profile (reseller/wholesale panel). */
+    public function profile(Request $request, string $type): JsonResponse
+    {
+        $this->assertApproved($request, $type);
+
+        return response()->json(['data' => $this->profilePayload($request, $type)]);
+    }
+
+    /**
+     * Update editable profile fields. Email is the login identity and
+     * status/roles are admin-controlled, so neither is accepted here.
+     */
+    public function updateProfile(Request $request, string $type): JsonResponse
+    {
+        $this->assertApproved($request, $type);
+        $user = $request->user();
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => ['required', 'string', 'max:20', Rule::unique('users', 'phone')->ignore($user->id)],
+            'business_name' => ['nullable', 'string', 'max:190'],
+            'business_type' => ['nullable', 'string', 'max:120'],
+            'district' => ['required', 'string', 'max:120'],
+            'thana' => ['nullable', 'string', 'max:120'],
+            'address' => ['required', 'string', 'max:500'],
+            'facebook_url' => ['nullable', 'url', 'max:255'],
+            'nid' => ['nullable', 'string', 'max:40'],
+            'trade_license' => ['nullable', 'string', 'max:120'],
+            'payment_method' => ['nullable', Rule::in(['bkash', 'nagad', 'bank', 'cod'])],
+            'payment_account' => ['nullable', 'string', 'max:60'],
+        ]);
+
+        $application = $this->channelApplication($request, $type);
+
+        DB::transaction(function () use ($user, $application, $data, $type): void {
+            $user->forceFill(['name' => $data['name'], 'phone' => $data['phone']])->save();
+
+            $editable = ['business_name', 'business_type', 'district', 'thana', 'address', 'facebook_url'];
+            $editable[] = $type === 'reseller' ? 'nid' : 'trade_license';
+            if ($type === 'reseller') {
+                $editable[] = 'payment_method';
+                $editable[] = 'payment_account';
+            }
+            $application?->forceFill(array_intersect_key($data, array_flip($editable)))->save();
+        });
+
+        return response()->json([
+            'message' => 'Profile updated.',
+            'data' => $this->profilePayload($request, $type),
+        ]);
+    }
+
+    private function channelApplication(Request $request, string $type): ?TradeApplication
+    {
+        return $request->user()->tradeApplications()
+            ->where('type', $type)->latest('id')->first();
+    }
+
+    /** @return array<string, mixed> */
+    private function profilePayload(Request $request, string $type): array
+    {
+        $user = $request->user();
+        $a = $this->channelApplication($request, $type);
+
+        return [
+            'type' => $type,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'member_since' => $user->created_at?->toIso8601String(),
+            'status' => $a?->status,
+            'approved_at' => $a?->reviewed_at?->toIso8601String(),
+            'business_name' => $a?->business_name,
+            'business_type' => $a?->business_type,
+            'district' => $a?->district,
+            'thana' => $a?->thana,
+            'address' => $a?->address,
+            'facebook_url' => $a?->facebook_url,
+            'nid' => $a?->nid,
+            'trade_license' => $a?->trade_license,
+            'payment_method' => $a?->payment_method,
+            'payment_account' => $a?->payment_account,
+            'wallet' => $type === 'reseller' ? $this->wallet->summary($user->id) : null,
+        ];
     }
 
     private function assertApproved(Request $request, string $type): void

@@ -443,6 +443,133 @@ function Wallet() {
   )
 }
 
+
+function TradeProfile({ type }) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const profile = useApi(`/shop/trade/${type}/profile`)
+  const [form, setForm] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const data = profile.data?.data
+
+  useEffect(() => {
+    if (data && form === null) {
+      setForm({
+        name: data.name ?? '', phone: data.phone ?? '',
+        business_name: data.business_name ?? '', business_type: data.business_type ?? '',
+        district: data.district ?? '', thana: data.thana ?? '', address: data.address ?? '',
+        facebook_url: data.facebook_url ?? '', nid: data.nid ?? '',
+        trade_license: data.trade_license ?? '',
+        payment_method: data.payment_method ?? 'bkash', payment_account: data.payment_account ?? '',
+      })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data])
+
+  if (profile.loading && !data) return <p className="py-8 text-ink-600">{t('trade.loading')}</p>
+  if (!data || !form) return <p className="py-8 text-ink-600">{t('trade.notApproved')}</p>
+
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const date = (v) => (v ? new Date(v).toLocaleDateString() : '—')
+
+  async function save(e) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      await api.put(`/shop/trade/${type}/profile`, form)
+      toast.success(t('trade.profileSaved'))
+      profile.reload()
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t('trade.failed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const fields = [
+    ['name', t('trade.name'), true], ['phone', t('trade.mobile'), true],
+    ['business_name', t('trade.businessName'), false],
+    ['business_type', t('trade.businessType'), false],
+    ['district', t('trade.district'), true], ['thana', t('trade.thana'), false],
+    ['address', t('trade.address'), true],
+    ['facebook_url', t('trade.facebookUrl'), false],
+    ...(type === 'reseller'
+      ? [['nid', t('trade.nidOptional'), false], ['payment_account', t('trade.paymentAccount'), false]]
+      : [['trade_license', t('trade.tradeLicense'), false]]),
+  ]
+
+  return (
+    <div className="space-y-5">
+      <Card className="p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-ink-900">{data.name}</h2>
+            <p className="text-sm text-ink-600">{data.phone}{data.email ? ` · ${data.email}` : ''}</p>
+            {data.business_name && <p className="text-sm text-ink-600">{data.business_name}</p>}
+            <p className="text-sm text-ink-600">
+              {[data.address, data.thana, data.district].filter(Boolean).join(', ')}
+            </p>
+          </div>
+          <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+            {data.status === 'approved' ? t('trade.statusApproved') : data.status}
+          </span>
+        </div>
+        <div className="mt-4 grid gap-2 text-sm text-ink-600 sm:grid-cols-3">
+          <p>{t('trade.memberSince')}: <span className="font-medium text-ink-900">{date(data.member_since)}</span></p>
+          <p>{t('trade.approvedOn')}: <span className="font-medium text-ink-900">{date(data.approved_at)}</span></p>
+          {type === 'reseller' && (
+            <p>{t('trade.payoutAccount')}: <span className="font-medium text-ink-900">
+              {data.payment_method ?? '—'}{data.payment_account ? ` · ${data.payment_account}` : ''}
+            </span></p>
+          )}
+        </div>
+        {type === 'reseller' && data.wallet && (
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {[[t('trade.availableBalance'), data.wallet.available],
+              [t('trade.pendingEarning'), data.wallet.pending_earning],
+              [t('trade.reserved'), data.wallet.reserved]].map(([label, value]) => (
+              <div key={label} className="rounded-xl bg-ink-50 p-3">
+                <p className="text-xs uppercase tracking-wide text-ink-500">{label}</p>
+                <p className="mt-1 text-lg font-bold text-ink-900">{money(value ?? 0)}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="p-5">
+        <h3 className="font-semibold text-ink-900">{t('trade.editProfile')}</h3>
+        <form onSubmit={save} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <Field label={t('trade.emailReadonly')}>
+            {({ id }) => <input id={id} className={`${inputCls} bg-ink-50`} value={data.email ?? ''} disabled />}
+          </Field>
+          {fields.map(([key, label, required]) => (
+            <Field key={key} label={label} required={required}>
+              {({ id }) => (
+                <input id={id} className={inputCls} value={form[key]} onChange={set(key)} required={required} />
+              )}
+            </Field>
+          ))}
+          {type === 'reseller' && (
+            <Field label={t('trade.paymentMethod')}>
+              {({ id }) => (
+                <select id={id} className={inputCls} value={form.payment_method} onChange={set('payment_method')}>
+                  <option value="bkash">bKash</option>
+                  <option value="nagad">Nagad</option>
+                  <option value="bank">Bank</option>
+                </select>
+              )}
+            </Field>
+          )}
+          <div className="sm:col-span-2">
+            <Button type="submit" disabled={busy}>{t('trade.saveProfile')}</Button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  )
+}
+
 /*
  * Two separate panels, not one dashboard with a type switch: the wholesale
  * panel is a shopkeeper's bulk-buying desk, the reseller panel is an online
@@ -512,10 +639,12 @@ export function WholesalePanelPage() {
         <PanelTabs accent="#0a1f44" tab={tab} setTab={setTab} tabs={[
           ['catalog', t('trade.wholesaleCatalog')],
           ['orders', t('trade.myWholesaleOrders')],
+          ['profile', t('trade.profile')],
         ]} />
         <div className="mt-6">
           {tab === 'catalog' && <CatalogOrder type="wholesale" />}
           {tab === 'orders' && <MyOrders types={['wholesale']} />}
+          {tab === 'profile' && <TradeProfile type="wholesale" />}
         </div>
       </PanelGate>
     </div>
@@ -538,11 +667,13 @@ export function ResellerPanelPage() {
           ['catalog', t('trade.resellerCatalog')],
           ['orders', t('trade.myResellerOrders')],
           ['wallet', t('trade.wallet')],
+          ['profile', t('trade.profile')],
         ]} />
         <div className="mt-6">
           {tab === 'catalog' && <CatalogOrder type="reseller" />}
           {tab === 'orders' && <MyOrders types={['reseller_stock', 'reseller_dropship']} />}
           {tab === 'wallet' && <Wallet />}
+          {tab === 'profile' && <TradeProfile type="reseller" />}
         </div>
       </PanelGate>
     </div>

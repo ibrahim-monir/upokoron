@@ -208,4 +208,61 @@ class WholesaleResellerTest extends TestCase
             ->getJson('/api/v1/shop/trade/orders')
             ->assertOk()->assertJsonPath('meta.total', 0);
     }
+
+    public function test_reseller_profile_read_update_and_guards(): void
+    {
+        $user = $this->approvedUser('reseller');
+        $this->actingAs($user);
+
+        $this->getJson('/api/v1/shop/trade/reseller/profile')
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Trade User')
+            ->assertJsonPath('data.status', 'approved')
+            ->assertJsonPath('data.business_name', 'Shop')
+            ->assertJsonStructure(['data' => ['member_since', 'approved_at', 'wallet' => ['available', 'pending_earning', 'reserved']]]);
+
+        // Update persists; status/email in the payload are ignored.
+        $this->putJson('/api/v1/shop/trade/reseller/profile', [
+            'name' => 'Rina Akter',
+            'phone' => $user->phone,
+            'business_name' => 'Rina Shop',
+            'district' => 'Chattogram',
+            'thana' => 'Pahartali',
+            'address' => 'Road 9, Chattogram',
+            'facebook_url' => 'https://facebook.com/rinashop',
+            'nid' => '1234567890',
+            'payment_method' => 'nagad',
+            'payment_account' => '01812345678',
+            'status' => 'suspended',
+            'email' => 'changed@example.com',
+        ])->assertOk()
+            ->assertJsonPath('data.name', 'Rina Akter')
+            ->assertJsonPath('data.business_name', 'Rina Shop')
+            ->assertJsonPath('data.payment_method', 'nagad')
+            ->assertJsonPath('data.status', 'approved');
+
+        $application = TradeApplication::where('user_id', $user->id)->sole();
+        $this->assertSame('approved', $application->status);
+        $this->assertSame('01812345678', $application->payment_account);
+        $this->assertNotSame('changed@example.com', $user->fresh()->email);
+        $this->assertTrue($user->fresh()->hasRole('reseller'));
+
+        // Phone already used by someone else is a validation error.
+        $other = User::factory()->create(['phone' => '01999999999']);
+        $this->putJson('/api/v1/shop/trade/reseller/profile', [
+            'name' => 'Rina Akter', 'phone' => $other->phone,
+            'district' => 'Chattogram', 'address' => 'Road 9',
+        ])->assertStatus(422)->assertJsonValidationErrors('phone');
+
+        // Pending/retail users cannot read or update a trade profile.
+        $pending = User::factory()->create();
+        $pending->assignRole('customer');
+        $this->actingAs($pending)
+            ->getJson('/api/v1/shop/trade/reseller/profile')
+            ->assertStatus(409)->assertJsonPath('code', 'trade_not_approved');
+        $this->actingAs($pending)
+            ->putJson('/api/v1/shop/trade/wholesale/profile', [
+                'name' => 'X', 'phone' => '01700000000', 'district' => 'Dhaka', 'address' => 'Road 1',
+            ])->assertStatus(409);
+    }
 }

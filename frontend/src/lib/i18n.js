@@ -146,6 +146,17 @@ const STRINGS = {
   'trade.resellerNotApplied': { en: "You do not have a reseller account yet. Apply to sell online and earn on every order.", bn: "আপনার এখনো রিসেলার একাউন্ট নেই। অনলাইনে বিক্রি করে প্রতি অর্ডারে আয় করতে আবেদন করুন।" },
   'trade.applicationRejected': { en: "Your application was not approved.", bn: "আপনার আবেদন অনুমোদিত হয়নি।" },
   'trade.accountSuspended': { en: "Your account is suspended. Please contact us.", bn: "আপনার একাউন্ট স্থগিত আছে। অনুগ্রহ করে যোগাযোগ করুন।" },
+  'trade.profile': { en: "Profile", bn: "প্রোফাইল" },
+  'trade.myProfile': { en: "My profile", bn: "আমার প্রোফাইল" },
+  'trade.editProfile': { en: "Edit profile", bn: "প্রোফাইল সম্পাদনা" },
+  'trade.saveProfile': { en: "Save profile", bn: "প্রোফাইল সেভ করুন" },
+  'trade.profileSaved': { en: "Profile saved.", bn: "প্রোফাইল সেভ হয়েছে।" },
+  'trade.emailReadonly': { en: "Email (login, cannot change)", bn: "ইমেইল (লগইন, বদলানো যাবে না)" },
+  'trade.memberSince': { en: "Member since", bn: "সদস্য হয়েছেন" },
+  'trade.approvedOn': { en: "Approved on", bn: "অনুমোদন হয়েছে" },
+  'trade.accountStatus': { en: "Account status", bn: "একাউন্টের অবস্থা" },
+  'trade.statusApproved': { en: "Approved", bn: "অনুমোদিত" },
+  'trade.payoutAccount': { en: "Payout account", bn: "পেআউট একাউন্ট" },
 
   // -------------------------------------------------------------- about
   'about.chip': { en: 'Established 2026', bn: 'প্রতিষ্ঠা ২০২৬' },
