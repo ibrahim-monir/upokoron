@@ -154,20 +154,25 @@ export function TradeRegisterPage({ type }) {
       <p className="mt-2 text-sm text-ink-600">{t('trade.approvalNote')}</p>
       <form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
         {fields.map(([key, label, required]) => (
-          <Field key={key} label={label}>
-            <input
-              className={inputCls} value={form[key]} onChange={set(key)} required={required}
-              type={key === 'password' ? 'password' : key === 'email' ? 'email' : 'text'}
-            />
+          <Field key={key} label={label} required={required}>
+            {({ id }) => (
+              <input
+                id={id}
+                className={inputCls} value={form[key]} onChange={set(key)} required={required}
+                type={key === 'password' ? 'password' : key === 'email' ? 'email' : 'text'}
+              />
+            )}
           </Field>
         ))}
         {type === 'reseller' && (
           <Field label={t('trade.paymentMethod')}>
-            <select className={inputCls} value={form.payment_method} onChange={set('payment_method')}>
-              <option value="bkash">bKash</option>
-              <option value="nagad">Nagad</option>
-              <option value="bank">Bank</option>
-            </select>
+            {({ id }) => (
+              <select id={id} className={inputCls} value={form.payment_method} onChange={set('payment_method')}>
+                <option value="bkash">bKash</option>
+                <option value="nagad">Nagad</option>
+                <option value="bank">Bank</option>
+              </select>
+            )}
           </Field>
         )}
         <label className="flex items-center gap-2 text-sm text-ink-700 sm:col-span-2">
