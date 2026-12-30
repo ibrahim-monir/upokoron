@@ -12,6 +12,7 @@ use App\Models\TradeApplication;
 use App\Models\WalletTransaction;
 use App\Models\WithdrawalRequest;
 use App\Services\Trade\TradeApplicationService;
+use App\Services\Support\SettingsService;
 use App\Services\Trade\WalletService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,37 @@ class TradeController extends Controller
     public function __construct(
         private readonly TradeApplicationService $applications,
         private readonly WalletService $wallet,
+        private readonly SettingsService $settings,
     ) {}
+
+    /** Editable default bulk tiers (20+ pcs / 50+ pcs percent off). */
+    public function tierSettings(): JsonResponse
+    {
+        return response()->json(['data' => [
+            'tier1_min_qty' => $this->settings->int('trade_tier1_min_qty', 20),
+            'tier1_percent' => $this->settings->decimal('trade_tier1_percent', '3'),
+            'tier2_min_qty' => $this->settings->int('trade_tier2_min_qty', 50),
+            'tier2_percent' => $this->settings->decimal('trade_tier2_percent', '5'),
+        ]]);
+    }
+
+    public function updateTierSettings(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'tier1_min_qty' => ['required', 'integer', 'min:1', 'max:100000'],
+            'tier1_percent' => ['required', 'numeric', 'min:0', 'max:90'],
+            'tier2_min_qty' => ['required', 'integer', 'min:1', 'max:100000'],
+            'tier2_percent' => ['required', 'numeric', 'min:0', 'max:90'],
+        ]);
+        $this->settings->setMany([
+            'trade_tier1_min_qty' => $data['tier1_min_qty'],
+            'trade_tier1_percent' => (string) $data['tier1_percent'],
+            'trade_tier2_min_qty' => $data['tier2_min_qty'],
+            'trade_tier2_percent' => (string) $data['tier2_percent'],
+        ]);
+
+        return $this->tierSettings();
+    }
 
     public function applications(Request $request): JsonResponse
     {

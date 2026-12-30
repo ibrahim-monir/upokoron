@@ -321,11 +321,13 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.access'])->group(fun
         Route::get('trade/members', [TradeController::class, 'members'])->name('trade.members');
         Route::get('trade/report', [TradeController::class, 'report'])->name('trade.report');
         Route::get('trade/price-tiers', [TradeController::class, 'tiers'])->name('trade.tiers.index');
+        Route::get('trade/tier-settings', [TradeController::class, 'tierSettings'])->name('trade.tier-settings');
         Route::get('trade/withdrawals', [TradeController::class, 'withdrawals'])->name('trade.withdrawals');
     });
     Route::middleware('permission:trade.manage')->group(function (): void {
         Route::post('trade/applications/{application}/review', [TradeController::class, 'reviewApplication'])->name('trade.applications.review');
         Route::post('trade/price-tiers', [TradeController::class, 'storeTier'])->name('trade.tiers.store');
+        Route::put('trade/tier-settings', [TradeController::class, 'updateTierSettings'])->name('trade.tier-settings.update');
         Route::put('trade/price-tiers/{tier}', [TradeController::class, 'updateTier'])->name('trade.tiers.update');
         Route::delete('trade/price-tiers/{tier}', [TradeController::class, 'destroyTier'])->name('trade.tiers.destroy');
         Route::post('trade/orders/{order}/verify-payment', [TradeController::class, 'verifyOrderPayment'])->name('trade.orders.verify-payment');

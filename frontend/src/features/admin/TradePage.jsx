@@ -29,6 +29,11 @@ export default function TradePage() {
   const withdrawals = useLoad('/admin/trade/withdrawals')
   const report = useLoad('/admin/trade/report')
   const tiers = useLoad('/admin/trade/price-tiers')
+  const tierSettings = useLoad('/admin/trade/tier-settings')
+  const [tierDefaults, setTierDefaults] = useState(null)
+  useEffect(() => {
+    if (tierSettings.data?.data) setTierDefaults(tierSettings.data.data)
+  }, [tierSettings.data])
   const [tierForm, setTierForm] = useState({
     product_variation_id: '', customer_type: 'wholesale', min_qty: 5, max_qty: '', unit_price: '',
   })
@@ -144,8 +149,44 @@ export default function TradePage() {
 
       {tab === 'tiers' && (
         <Card>
-          <CardHeader title="Quantity price tiers" description="Per variation. Default bands: 5–19, 20–49, 50+." />
+          <CardHeader title="Quantity price tiers" description="Default bulk tiers apply to every wholesale product. Per-variation tiers below override them." />
           <div className="p-4">
+            {tierDefaults && (
+              <form
+                className="mb-5 flex flex-wrap items-end gap-2 rounded-xl bg-ink-50 p-3"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  act(() => api.put('/admin/trade/tier-settings', {
+                    tier1_min_qty: Number(tierDefaults.tier1_min_qty),
+                    tier1_percent: Number(tierDefaults.tier1_percent),
+                    tier2_min_qty: Number(tierDefaults.tier2_min_qty),
+                    tier2_percent: Number(tierDefaults.tier2_percent),
+                  }), [tierSettings])
+                }}
+              >
+                <label className="text-xs font-medium text-ink-600">Tier 1 from qty
+                  <input className={`${inputCls} mt-1 block w-24`} type="number" min="1" required
+                    value={tierDefaults.tier1_min_qty}
+                    onChange={(e) => setTierDefaults({ ...tierDefaults, tier1_min_qty: e.target.value })} />
+                </label>
+                <label className="text-xs font-medium text-ink-600">Tier 1 % off
+                  <input className={`${inputCls} mt-1 block w-24`} type="number" step="0.1" min="0" max="90" required
+                    value={tierDefaults.tier1_percent}
+                    onChange={(e) => setTierDefaults({ ...tierDefaults, tier1_percent: e.target.value })} />
+                </label>
+                <label className="text-xs font-medium text-ink-600">Tier 2 from qty
+                  <input className={`${inputCls} mt-1 block w-24`} type="number" min="1" required
+                    value={tierDefaults.tier2_min_qty}
+                    onChange={(e) => setTierDefaults({ ...tierDefaults, tier2_min_qty: e.target.value })} />
+                </label>
+                <label className="text-xs font-medium text-ink-600">Tier 2 % off
+                  <input className={`${inputCls} mt-1 block w-24`} type="number" step="0.1" min="0" max="90" required
+                    value={tierDefaults.tier2_percent}
+                    onChange={(e) => setTierDefaults({ ...tierDefaults, tier2_percent: e.target.value })} />
+                </label>
+                <Button type="submit">Save default tiers</Button>
+              </form>
+            )}
             <form
               className="flex flex-wrap gap-2"
               onSubmit={(e) => {

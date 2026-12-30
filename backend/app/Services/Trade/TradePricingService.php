@@ -6,6 +6,7 @@ namespace App\Services\Trade;
 
 use App\Models\ProductPriceTier;
 use App\Models\ProductVariation;
+use App\Services\Support\SettingsService;
 use App\Support\Money;
 
 /**
@@ -19,6 +20,8 @@ use App\Support\Money;
  */
 class TradePricingService
 {
+    public function __construct(private readonly SettingsService $settings) {}
+
     public function priceFor(ProductVariation $variation, string $customerType, int $quantity): ?Money
     {
         $tier = ProductPriceTier::query()
@@ -46,15 +49,20 @@ class TradePricingService
 
         $price = Money::of($flat);
 
-        // Default bulk tiers (owner decision 30 Dec 2026): wholesale orders
-        // of 20+ pcs get 3% off the synced price, 50+ pcs get 5% off.
-        // A product-wise tier row above always overrides these defaults.
+        // Default bulk tiers (owner decision 30 Dec 2026, editable in
+        // Admin > Wholesale & Resellers > Tiers): 20+ pcs 3% off, 50+ pcs
+        // 5% off the synced price. A product-wise tier row above always
+        // overrides these defaults.
         if ($customerType === 'wholesale') {
-            if ($quantity >= 50) {
-                return $price->times('0.95');
+            $qty2 = $this->settings->int('trade_tier2_min_qty', 50);
+            $qty1 = $this->settings->int('trade_tier1_min_qty', 20);
+            if ($qty2 > 0 && $quantity >= $qty2) {
+                $off = $this->settings->decimal('trade_tier2_percent', '5');
+                return $price->times(bcsub('1', bcdiv($off, '100', 6), 6));
             }
-            if ($quantity >= 20) {
-                return $price->times('0.97');
+            if ($qty1 > 0 && $quantity >= $qty1) {
+                $off = $this->settings->decimal('trade_tier1_percent', '3');
+                return $price->times(bcsub('1', bcdiv($off, '100', 6), 6));
             }
         }
 
